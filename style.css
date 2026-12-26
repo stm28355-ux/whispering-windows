@@ -105,6 +105,7 @@ body.tight .cell .t { letter-spacing: -.07em; }
 .own.focus .g { outline: max(1.8px, calc(3.6 * var(--u))) solid #e88a1c; outline-offset: max(1px, calc(1.6 * var(--u))); }
 .own .x { position: absolute; right: calc(2 * var(--u)); top: calc(0 * var(--u)); width: max(16px, calc(24 * var(--u))); height: max(16px, calc(24 * var(--u))); border-radius: 50%; background: #fff; border: max(1.2px, calc(2.2 * var(--u))) solid var(--lead); font: 700 max(11px, calc(15 * var(--u))) / 1 var(--min); z-index: 2; }
 .ring { height: calc(40 * var(--u)); width: calc(40 * var(--u)); } .ring .g { width: calc(36 * var(--u)); height: calc(36 * var(--u)); border-radius: 50%; padding: calc(5 * var(--u)); } .ring .t { position: absolute; top: calc(37 * var(--u)); font-size: max(10px, calc(11 * var(--u))); letter-spacing: -.07em; } .ring .gy { stroke-width: 6; }
+.ring .g { box-sizing: border-box; flex: none; min-height: 0; aspect-ratio: 1; } body .cell.ring.hole .g { width: max(20px, calc(36 * var(--u))); height: max(20px, calc(36 * var(--u))); max-width: none; max-height: none; }
 .ring.hole .g { border-width: max(1.2px, calc(2 * var(--u))); }
 .ring .x { right: calc(-6 * var(--u)); top: calc(-8 * var(--u)); }
 .sing { flex: none; width: calc(196 * var(--u)); height: calc(54 * var(--u)); }
@@ -210,3 +211,4 @@ body.small .ring .t { display: none; } body.small .bead { font-size: 10px; paddi
 @media (orientation: portrait) and (max-width: 700px) { #stage, .dlg-back { visibility: hidden; } #stage *, .dlg-back * { visibility: hidden !important; } body::after { content: "画面を横にすると、遊べます"; position: fixed; inset: 0; display: grid; place-items: center; font-size: 20px; font-weight: 700; background: #fffaf0b0; } }
 body.calm *, body.calm *::before { animation: none !important; }
 body[data-screen=tower] #bat { top: 0; left: calc(1034 * var(--u)); width: calc(318 * var(--u)); height: calc(176 * var(--u)); flex-direction: column; } body[data-screen=tower] #bat .b { margin: 0 0 calc(-6 * var(--u)) calc(40 * var(--u)); } body[data-screen=tower] #bat .b { width: calc(88 * var(--u)); height: calc(90 * var(--u)); } body[data-screen=tower] #bat .say { flex: none; width: 100%; height: calc(78 * var(--u)); margin: 0; padding-left: calc(14 * var(--u)); }
+body.small .wish b { font-size: 10px; line-height: 1; } body.small .wish strong.num { font-size: 12.5px; padding-bottom: 0; } body.small .wish small { font-size: 10px; line-height: 1; }
