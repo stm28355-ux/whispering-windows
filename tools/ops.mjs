@@ -28,8 +28,8 @@ export const STATE = [
 
 // つまんで運ぶ操作。item：運ばれる絵
 export const DRAG = [
-  { name: '字を、字の窓から穴へ運ぶ', scene: 'forest', from: '[data-act="pane:h:animal"] .g', to: '[data-slot="2:h"] .g', item: '.ghost' },
-  { name: '柱の字を、別の穴へ運ぶ', scene: 'play', from: '[data-slot="1:f"] .g', to: '[data-slot="3:f"] .g', item: '.ghost' },
+  { name: '字を、字の窓から穴へ運ぶ', scene: 'forest', from: '[data-act="pane:h:animal"] .g', to: '[data-slot="0:h"] .g', item: '.ghost' },
+  { name: '柱の字を、別の穴へ運ぶ', scene: 'play', from: '[data-slot="2:f"] .g', to: '[data-slot="3:f"] .g', item: '.ghost' },
 ];
 
 // canvas の中の物の場所（なし。物も字も、押せる物は全部 DOM）
