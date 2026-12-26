@@ -1,0 +1,18 @@
+{
+  "name": "whispering-windows",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "ささやき窓 Whispering Windows",
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "serve": "node tools/serve.mjs 5300",
+    "bot": "node tools/bot.mjs",
+    "shots": "node tools/shots.mjs",
+    "check": "node tools/check.mjs",
+    "ui": "node tools/ui.mjs --write",
+    "sound": "node tools/sound.mjs",
+    "monkey": "node tools/monkey.mjs",
+    "gains": "node tools/gains.mjs --write"
+  }
+}

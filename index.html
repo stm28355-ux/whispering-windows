@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ささやき窓 Whispering Windows</title>
+<meta name="description" content="塔の窓に彫られた古い字を、起きた事から読みほどいて、呪文を組みかえるパズル。てっぺんで眠る竜を起こそう。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="tower" data-face="夜明けの塔のステンドグラス">
+<canvas id="bg"></canvas>
+<div id="stage">
+  <div id="tower"></div>
+  <div id="room">
+    <div id="name"></div>
+    <div id="wishes"></div>
+    <div id="seats"></div>
+    <div id="ask"></div>
+    <div id="sill"></div>
+    <div id="pillar"></div>
+    <div id="shelf"></div>
+    <div id="page"></div>
+  </div>
+  <canvas id="fx"></canvas>
+  <div id="bat"></div>
+  <nav id="flags"></nav>
+</div>
+<div id="dialog-root"></div>
+<script type="module" src="src/ui/main.js"></script>
+</body>
+</html>
