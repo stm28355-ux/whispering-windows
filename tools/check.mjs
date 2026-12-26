@@ -45,31 +45,40 @@ try {
   await click('.carved.can'); ok('光る字を押すと、問いが出る', await has('#page:not([hidden])')); await answer(false);
   ok('まちがえると、正しい所を見せる', /おしい/.test(await p.evaluate('document.querySelector("#bat .say").textContent')) && (await st('__ww.s.read.length')) === 0);
   await click('[data-act=ok]'); await click('[data-act=sing]'); await idle(); await click('.carved.can'); await answer(true); ok('当てると、読めた字が増える', (await st('__ww.s.read.length')) === 1);
-  await click('[data-act=ok]'); ok('読めた字が、右の窓に入る', await has('.pane.tile'));
+  await click('[data-act=ok]'); await sleep(60); const flew = await has('.ghost'); await sleep(700); ok('読めた字が飛んで、字の窓にはまる', flew && !(await has('.ghost')) && (await p.evaluate("document.querySelector('.pane.tile').style.visibility")) === '');
   await click('[data-act=help]'); ok('遊び方が開く', await has('.dlg'));
   await p.evaluate('document.querySelector(".dlg-back").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))'); ok('窓の外で閉じる', !(await has('.dlg')));
   await click('[data-act=settings]'); await p.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await sleep(100); ok('Esc で閉じる', !(await has('.dlg')));
+  ok('窓を Esc で閉じても、塔へ追い出されない', (await st('__ww.ui.screen')) === 'room');
   const t0 = await saved(); await open('?test'); ok('読み込み直すと続きから', t0 > 0 && (await saved()) === t0 && (await st('__ww.s.read.length')) === 1);
 
   // ---- はめる・外す・入れかえる ----
   await open('?test=forest');
-  await click('[data-act="pane:h:animal"]'); ok('字を押すと、あいた穴にはまる', (await st('__ww.s.win.forest.own[2].h')) === 'animal');
-  await click('[data-slot="2:h"]'); ok('はめた字をもう一度押すと外れる', !(await st('__ww.s.win.forest.own[2].h')));
-  await click('[data-act="pane:h:animal"]'); await p.evaluate(`document.querySelector('[data-slot="2:h"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))`); ok('右クリックで外れる', !(await st('__ww.s.win.forest.own[2].h')));
+  await click('[data-act="pane:h:animal"]'); ok('字を押すと、あいた穴にはまる', (await st('__ww.s.win.forest.own[0].h')) === 'animal');
+  await click('[data-slot="0:h"]'); ok('はめた字をもう一度押すと外れる', !(await st('__ww.s.win.forest.own[0].h')));
+  await click('[data-act="pane:h:animal"]'); await p.evaluate(`document.querySelector('[data-slot="0:h"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))`); ok('右クリックで外れる', !(await st('__ww.s.win.forest.own[0].h')));
   const at = (q) => st(`(() => { const r = document.querySelector('${q}').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`), mouse = (type, [x, y], b = 1) => p.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: b, clickCount: 1 });
   const carry = async (from, to) => { const a = await at(from), b = Array.isArray(to) ? to : await at(to); await mouse('mousePressed', a); for (let i = 1; i <= 6; i++) await mouse('mouseMoved', [a[0] + (b[0] - a[0]) * i / 6, a[1] + (b[1] - a[1]) * i / 6]); await mouse('mouseReleased', b, 0); await sleep(30); };
-  await carry('[data-act="pane:f:double"]', '[data-slot="1:f"]'); ok('つまんで、穴へ運べる', (await st('__ww.s.win.forest.own[1].f')) === 'double');
-  await carry('[data-slot="1:f"]', '[data-slot="3:f"]'); ok('柱の中でも運べる', (await st('__ww.s.win.forest.own[3].f')) === 'double' && !(await st('__ww.s.win.forest.own[1].f')));
+  await carry('[data-act="pane:f:double"]', '[data-slot="0:f"]'); ok('つまんで、穴へ運べる', (await st('__ww.s.win.forest.own[0].f')) === 'double');
+  await carry('[data-slot="0:f"]', '[data-slot="3:f"]'); ok('柱の中でも運べる', (await st('__ww.s.win.forest.own[3].f')) === 'double' && !(await st('__ww.s.win.forest.own[0].f')));
   await carry('[data-slot="3:f"]', [300, 300]); ok('外へ運ぶと外れる', !(await st('__ww.s.win.forest.own[3].f')) && !(await has('.ghost')));
 
   // ---- 見なおす玉・塔へもどる ----
   await open('?test=play'); await click('[data-act="bead:1"]'); await sleep(200); await click('[data-act=sing]'); await sleep(200); ok('見なおす玉を押せる', (await st('__ww.ui.bead')) === 1 && !(await p.evaluate('__ww.busy')));
   await click('[data-act=sing]'); await sleep(100); await click('[data-act=tower]'); await sleep(900); ok('唱えている間も、塔へもどれる', (await st('__ww.ui.screen')) === 'tower' && !(await p.evaluate('__ww.busy')));
 
+  // ---- 竜の見せ場は、途中で塔へ出ても出る。願いが全部灯った時の見せ場。後回しの印。こわれた読み込み ----
+  await open('?test=top'); const wakeLine = (await import('../src/core/answers.js')).ANSWERS.top[1], P = (await import('../src/core/windows.js')).windowOf('top').pillar;
+  await p.evaluate(`(() => { const w = ${JSON.stringify(wakeLine)}, P = ${JSON.stringify(P)}; window.__fill = w.flatMap((g, i) => g.flatMap((id, j) => (id && !P[i][j] ? [[i, 'hfr'[j], id]] : []))); })()`);
+  for (const [i, t, id] of await st('__fill')) { await click(`[data-slot="${i}:${t}"]`); if (await has(`[data-act="pane:${t}:${id}"]`)) await click(`[data-act="pane:${t}:${id}"]`); }
+  if (await st('__ww.s.win.top.own.length')) { await click('[data-act=sing]'); await sleep(300); const over = await st('__ww.s.over'); await click('[data-act=tower]'); for (let i = 0; i < 90 && (await st('__ww.ui.ending')) !== 2; i++) await sleep(100); ok('唱えている途中で塔へ出ても、竜の見せ場が出る', over && (await has('[data-act=endok]'))); }
+  await open('?test=snow'); ok('今はかなわない願いに「あとで」の印', (await p.evaluate('document.querySelectorAll(".wish small em").length')) === 1);
+  await open('?test=start'); await click('[data-act=settings]'); await p.evaluate('document.querySelector("[data-io]").value = JSON.stringify({ game: "whispering-windows", v: 2 })'); await click('[data-act=import]'); ok('こわれた文字列は読みこまない', (await has('.dlg')) && (await st('__ww.s.at')) === 'meadow');
+
   // ---- ヒントだけを頼りに、始めから終わりまで ----
   await open('?test=start'); let step = 0, stuck = 0, last = '', hints = 0; const T0 = Date.now(), log = [];
   while (!(await st('__ww.s.over')) && step++ < 900 && Date.now() - T0 < 100000) {
-    const v = await st(`(() => { const w = __ww, d = (q) => !!document.querySelector(q); return { tower: w.ui.screen === 'tower', quiz: !!w.s.quiz, ok: d('[data-act=ok]'), can: [...document.querySelectorAll('.carved.can')].find((e) => /読めそう|[23]通り/.test(e.textContent))?.dataset.act ?? null, hint: w.ui.hint, full: d('[data-act=sing]:not(:disabled)'), chants: w.s.win[w.s.at]?.chants ?? 0, at: w.s.at, read: w.s.read.length, lights: document.querySelectorAll('.wish.lit').length, left: d('.wish:not(.lit)'), say: document.querySelector('#bat .say')?.textContent }; })()`);
+    const v = await st(`(() => { const w = __ww, d = (q) => !!document.querySelector(q); return { tower: w.ui.screen === 'tower', quiz: !!w.s.quiz, ok: d('[data-act=ok]'), can: [...document.querySelectorAll('.carved.can')].find((e) => ${stuck > 14 ? '/読めそう|通り/' : '/読めそう/'}.test(e.textContent))?.dataset.act ?? null, hint: w.ui.hint, full: d('[data-act=sing]:not(:disabled):not([aria-disabled])'), chants: w.s.win[w.s.at]?.chants ?? 0, at: w.s.at, read: w.s.read.length, lights: document.querySelectorAll('.wish.lit').length, left: d('.wish:not(.lit)'), say: document.querySelector('#bat .say')?.textContent }; })()`);
     const mark = [v.at, v.read, v.lights].join(); if (mark === last) stuck++; else { stuck = 0; last = mark; }
     if (v.tower) { log.push(`${step}:${v.read}字`); if (stuck > 90) break; stuck = 0; await click('.tw.go'); continue; }
     if (v.quiz) { await answer(true); continue; } if (v.ok) { await click('[data-act=ok]'); continue; }

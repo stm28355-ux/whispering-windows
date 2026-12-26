@@ -8,7 +8,7 @@ import { rand } from './rng.js';
 export function closeness(q, sc) {
   if (granted(q, sc)) return 1e12;
   const W = WISHES[q.t]; if (W.goal) return W.now(sc, q);
-  const o = sc.seats.filter(Boolean), few = o.length < 3 ? -5 : 0;
+  const o = sc.seats.filter(Boolean), few = o.length ? 0 : -5;
   if (q.t === 'color') return few + o.filter((x) => x.c === q.c).length - o.length;
   if (q.t === 'same') return few + o.filter((x) => x.k === q.k).length - o.length;
   if (q.t === 'full') return -sc.seats.filter((x) => x === null).length;

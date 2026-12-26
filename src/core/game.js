@@ -6,7 +6,7 @@ import { gather, keep, quiz, readings } from './read.js';
 import { endless } from './endless.js';
 import { rand } from './rng.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const KIND_OF = { h: HEADS, f: FEET, r: RINGS };
 export const nameOf = (key) => KIND_OF[key[0]][key.slice(2)].name;
 export const TOP = 'top';
@@ -20,7 +20,7 @@ export const segmentOf = (s) => WINDOWS.findIndex((w) => w.id === s.at);
 export const newGame = (seed = 1) => ({ v: SAVE_VERSION, seed, read: [], ev: {}, cool: [], miss: {}, win: {}, at: WINDOWS[0].id, quiz: null, last: null, turns: 0, over: false, free: null });
 
 export const windowAt = (s, id = s.at) => (id === FREE ? endless(s.free?.seed ?? 1) : windowOf(id));
-export const lights = (s) => Object.values(s.win).reduce((a, w) => a + (w.done ?? []).filter(Boolean).length, 0);
+export const lights = (s) => WINDOWS.reduce((a, w) => a + (s.win[w.id]?.done ?? []).filter(Boolean).length, 0); // おわりのない窓は数えない
 export const PARTS = Object.values(KIND_OF).reduce((a, l) => a + Object.keys(l).length, 0); // 字の数
 export const LIGHTS = WINDOWS.reduce((a, w) => a + w.wishes.length, 0);
 export const isOpen = (s, id) => (id === FREE ? s.over : lights(s) >= windowOf(id).need);
@@ -105,6 +105,16 @@ export function act(s, a) {
   return n;
 }
 
+// 読みこんだ物が、このゲームの形をしているか（足りない物を描くと、白い画面のままになる）
+export function isSave(s) {
+  try {
+    if (s?.v !== SAVE_VERSION || !Array.isArray(s.read) || !Array.isArray(s.cool) || !s.ev || !s.miss || !s.win || !Number.isFinite(s.seed)) return false;
+    if (!(s.at === FREE ? s.free && Number.isFinite(s.free.seed) : windowOf(s.at))) return false;
+    if (s.read.some((k) => !KIND_OF[k[0]]?.[k.slice(2)])) return false;
+    for (const [id, w] of Object.entries(s.win)) { const W = windowAt(s, id); if (!W || w.own.length !== W.pillar.length || w.done.length !== W.wishes.length) return false; if (w.own.some((g, i) => Object.entries(g).some(([t, x]) => !KIND_OF[t]?.[x] || W.pillar[i]['hfr'.indexOf(t)]))) return false; }
+    nextTask(s); lineOf(s); return true;
+  } catch { return false; }
+}
 export const isOver = (s) => s.over;
 // 今やること。何をするかの印（do）と、短い文
 export function nextTask(s) {
@@ -114,10 +124,9 @@ export function nextTask(s) {
   if (!w.chants && lineOf(s).some(full)) return { do: 'chant', text: '柱の呪文を、唱えてみよう' };
   const ready = un.filter((k) => canQuiz(s, k)), sure = ready.filter((k) => readingsOf(s, k) === 1);
   if (sure.length) return { do: 'read', key: sure[0], text: 'もう読めそうな字がある。光る字を押そう' };
-  if (!w.done[0] || (ready.length && w.chants < 3)) { if (ready.length) return { do: 'read', key: ready[0], text: '何が変わった？ 光る字を押して、読んでみよう' }; }
   const hole = lineOf(s).findIndex((g, i) => (!g.h && isHole(s, i, 'h')) || (!g.f && isHole(s, i, 'f')));
-  if (hole >= 0 && s.read.length) return { do: 'put', slot: hole, text: '穴に、読めた字をはめよう' };
-  if (un.length) return { do: 'chant', text: 'はめる字を変えて、読めない字を試そう' };
+  if (hole >= 0 && s.read.length) return { do: 'put', slot: hole, text: ready.length ? `まだ ${readingsOf(s, ready[0])}通りに読める字がある。自分の字をはめて、見分けよう` : '穴に、読めた字をはめよう' };
+  if (un.length) return { do: 'chant', text: ready.length ? 'はめる字を変えて唱えると、何と読むかを見分けられる' : 'はめる字を変えて、読めない字を試そう' };
   const left = w.done.findIndex((d) => !d);
   if (left >= 0) return { do: 'wish', wish: left, text: '願いの絵になるように、字を組みかえよう' };
   return { do: 'map', text: 'この窓は、ぜんぶ灯った。塔へもどろう' };

@@ -12,6 +12,9 @@ const GUESS_H = {
   odd: (s, i) => s.seats[i].n % 2 === 1, few: (s, i) => s.seats[i].n <= 2, many: (s, i) => s.seats[i].n >= 3, only: (s, i) => s.seats[i].n === 1,
   land: (s, i) => row(s, i) > 0 && row(s, i) < s.h - 1, inner: (s, i) => col(s, i) > 0 && col(s, i) < s.w - 1, left: (s, i) => col(s, i) < s.w / 2, right: (s, i) => col(s, i) >= s.w / 2,
   still: (s, i) => !KINDS[s.seats[i].k].animal, swim: (s, i) => ['fish', 'whale', 'octopus'].includes(s.seats[i].k), green: (s, i) => s.seats[i].c === 'green', ground: (s, i) => row(s, i) > 0,
+  // 1つの物だけ（星だけに当たったら「星」とも読める）と、よく似た仲間
+  ...Object.fromEntries(Object.keys(KINDS).map((k) => [`only_${k}`, (s, i) => s.seats[i].k === k])),
+  shine: (s, i) => ['star', 'moon', 'lamp'].includes(s.seats[i].k), bird: (s, i) => ['owl', 'swan'].includes(s.seats[i].k), flower: (s, i) => ['tulip', 'sunflower'].includes(s.seats[i].k), heaven: (s, i) => ['star', 'moon', 'cloud'].includes(s.seats[i].k), ear: (s, i) => ['cat', 'fox', 'rabbit', 'owl'].includes(s.seats[i].k), metal: (s, i) => ['key', 'bell', 'crown'].includes(s.seats[i].k),
   alone: (s, i) => !all(s).some((j) => j !== i && s.seats[j].c === s.seats[i].c), any: () => true,
 };
 const GUESS_F = { triple: { act: times((n) => n * 3) }, plus1: { act: times((n) => n + 1) }, plus2: { act: times((n) => n + 2) }, plusHits: { act: times((n, s, h) => n + h.length) }, quad: { act: times((n) => n * 4) }, square: { act: times((n) => n * n) } };

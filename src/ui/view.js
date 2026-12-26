@@ -38,5 +38,5 @@ export function wishIcon(q) {
     sky: () => `<path d="M16 34h68" stroke="#2a2038" stroke-width="0"/>${small('cat', 'red', 10, 14, 0.4)}${small('owl', 'gold', 50, 14, 0.4)}<path d="M20 64h60M28 78h44" stroke="#8c86b4" stroke-width="6" stroke-linecap="round"/>`,
   }[q.t]?.() ?? '');
 }
-export const wishText = (q) => { const [a, b] = wishLines(q); return `<b>${a}</b><strong class="${typeof b === 'number' ? 'num' : ''}">${typeof b === 'number' ? man(b) : b}</strong>`; };
+export const wishText = (q) => { const [a, b] = wishLines(q); return `<b>${a}</b><strong class="${typeof b === 'number' ? 'num' : ''}">${typeof b === 'number' ? `${man(b)}<i>以上</i>` : b}</strong>`; };
 export { pic };

@@ -17,20 +17,21 @@ import { startPlaylog, exportPlaylog, runStart, runResume, runInput, note } from
 import { menuTick, startMenu } from './menu.js';
 import { makeFx, prefersCalm } from './fx.js';
 import { ignoreNextClick, ignored } from './pointer.js';
-import { BAT, DEFS, bigDragon, pic } from './art.js';
+import { BAT, DEFS, bigDragon, flyDragon, pic } from './art.js';
 import { glyph } from './glyphs.js';
 import { mini, g, tile, label, tintOf, wishIcon, wishText } from './view.js';
 import { PILLAR, STAGE, TOWER, WIN, paintRoom, paintTower, seatAt, slabH } from './scenery.js';
 
 const $ = (q) => document.querySelector(q);
 document.body.insertAdjacentHTML('afterbegin', DEFS);
-let s = load(); if (s) runResume(s); else fresh();
-let rec = loadRecords();
+let rec = null, s = load(); if (s) runResume(s); else fresh();
+rec = loadRecords(); if (!s.over) rec.woke = 0;
 const settings = { speed: 1, calm: prefersCalm(), ...loadSettings() };
 setAudio(settings);
 let lapStart = now(), u = 1, off = { x: 0, y: 0 }, busy = 0, skip = false;
 const clear = () => ({ focus: null, held: null, run: null, bead: -1, hint: null, say: null, look: null, pick: new Set(), result: null, fresh: null, ending: 0, away: false });
 let ui = { screen: 'tower', ...clear() };
+const news = []; // 開いたばかりの窓。塔に出た時に、光って開く
 const fx = makeFx({ calm: settings.calm, max: 260 });
 
 // ---- 舞台の大きさと、動かない絵 ----
@@ -108,20 +109,30 @@ function floatText(at, text) { fx.add({ x: at.x, y: at.y - 40, vy: -46, ms: 720 
 const sum = (sc) => { const e = $('#sill .sum'); if (e) e.innerHTML = `<small>ぜんぶで</small><span class="num">${man(G.total(sc))}</span>`; };
 
 async function sing() {
+  if (drag) drop({}, true);
   if (busy) { skip = true; wakeUp?.(); return; }
-  if (!G.canAct(s, ['chant'])) { ui.say = 'かしらと あしが そろった段が、まだない'; render(); return; }
+  if (!G.canAct(s, ['chant'])) { ui.say = '「だれが」と「どうなる」が そろった段を、まず1つ作ろう'; play('miss'); render(); return; }
   const before = s, W = G.windowAt(s), res = G.chant(W.scene, G.lineOf(s)); busy = 1; skip = false; ui = { ...ui, focus: null, held: null, hint: null, say: null, look: null, run: null, bead: -1 }; render(); showScene(W.scene); doAct(['chant'], false); // 絵を、いつも始めの形にもどしてから読む
   let n = 0; for (const st of res.steps) { if (skip) break; await playStep(st, n++); }
-  if (ui.screen !== 'room') { busy = 0; return; }
+  if (ui.screen !== 'room') { busy = 0; skip = false; fx.clear(); if (s.over && !rec.woke) ending(); else render(); return; }
   busy = 0; skip = false; fx.clear(); ui.run = res; ui.bead = res.steps.length; after(before, res);
 }
 function after(before, res) {
   const l = s.last, W = G.windowAt(s), opened = G.WINDOWS.filter((w) => G.isOpen(s, w.id) && !G.isOpen(before, w.id));
   if (l.fresh.length) { ui.lit = l.fresh; play('wish'); ui.say = opened.length ? `灯りがついた！「${opened.map((w) => w.name).join('」「')}」が開いた` : `${l.fresh.length > 1 ? `願いが ${l.fresh.length}つ` : '願いが'} かなった！${G.nextTask(s).do === 'read' ? ' つぎは、光る字を押して読んでみよう' : ' 灯りがついた'}`; if (opened.length) setTimeout(() => play('open'), 700); }
   else if (!res.steps.some((x) => x.hits.length)) ui.say = 'どの字も、だれにも当たらなかった';
-  render();
-  if (l.fresh.length) requestAnimationFrame(() => { for (const i of l.fresh) shards({ x: 170 + i * 199, y: 92 }, 22); });
-  if (s.over && !before.over) { busy = 1; setTimeout(() => { busy = 0; ending(); }, settings.calm ? 400 : 1700); }
+  const all = l.fresh.length && G.winOf(s).done.every(Boolean); if (all) ui.say = `${W.name}が、ぜんぶ灯った！${opened.length ? `「${opened.map((w) => w.name).join('」「')}」も開いた` : ''}`;
+  news.push(...opened.map((w) => w.id)); render();
+  if (l.record && G.winOf(before).chants && !all) { floatText({ x: 452, y: 606 }, 'この窓の最大！'); $('#sill .sum')?.classList.add('best'); }
+  if (l.fresh.length) requestAnimationFrame(() => { for (const i of l.fresh) shards({ x: 170 + i * 199, y: 92 }, 22); if (all) allLit(W); });
+  if (s.over && !rec.woke) { busy = 1; setTimeout(() => { busy = 0; ending(); }, settings.calm ? 400 : 1700); }
+}
+// 窓の願いが全部灯った時：光の筋がまわり、窓の中の皆がはねる
+function allLit(W) {
+  play('open'); const at = { x: 366, y: 355 }; [...els.values()].forEach((e, i) => { e.style.setProperty('--w', `${i * 70}ms`); e.classList.add('cheer'); });
+  fx.add({ x: at.x, y: at.y, ms: 2400, draw: (c, p) => { c.save(); c.translate(at.x, at.y); c.rotate(p.k * 0.9); c.globalAlpha = 0.5 * Math.sin(Math.PI * p.k); for (let i = 0; i < 14; i++) { c.rotate(Math.PI / 7); c.fillStyle = HUE[i % 6]; c.beginPath(); c.moveTo(0, 0); c.lineTo(520, -52); c.lineTo(520, 52); c.closePath(); c.fill(); } c.restore(); } });
+  for (const [i, x] of [120, 290, 450, 610].entries()) setTimeout(() => shards({ x, y: 200 + (i % 2) * 180 }, 16), 160 * i);
+  fx.add({ x: at.x, y: at.y, ms: 2400, draw: (c, p) => { const k = Math.min(1, p.k * 7), z = 0.4 + 0.6 * k + 0.12 * Math.sin(Math.PI * k); c.save(); c.translate(at.x, at.y); c.scale(z, z); c.globalAlpha = Math.min(1, p.out * 4); c.font = '700 62px "BIZ UDPMincho", "Yu Mincho", serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 14; c.strokeStyle = '#2a2038'; c.strokeText('ぜんぶ灯った！', 0, 0); c.fillStyle = '#ffe27a'; c.fillText('ぜんぶ灯った！', 0, 0); c.restore(); } });
 }
 async function replay(k) { // 窓台の玉：その段で起きた事を、もう一度見る
   if (busy || !ui.run) return; note('bead', k); const res = ui.run; ui.bead = k; ui.say = null; ui.focus = null;
@@ -130,7 +141,7 @@ async function replay(k) { // 窓台の玉：その段で起きた事を、も�
 }
 
 // ---- 押した時 ----
-function fresh(seed = Date.now() % 100000) { s = G.newGame(seed); runStart(seed, s); }
+function fresh(seed = Date.now() % 100000) { s = G.newGame(seed); if (rec) rec.woke = 0; runStart(seed, s); }
 function persist() { save(s); saveRecords(rec); }
 function doAct(a, draw = true) {
   const before = s; s = G.act(s, a); if (s === before) return false;
@@ -142,7 +153,7 @@ function doAct(a, draw = true) {
 }
 const put = (i, t, id) => {
   const was = G.winOf(s).own[i][t]; if (!doAct(['put', i, t, id], false)) return;
-  play(id === null ? 'off' : 'put'); ui = { ...ui, held: null, run: null, bead: -1, say: null, look: null, hint: null };
+  play(id === null ? 'off' : 'put'); ui = { ...ui, held: null, run: null, bead: -1, say: null, look: document.body.classList.contains('small') && id !== null ? `${t}:${id}` : null, hint: null };
   ui.focus = id === null ? null : { i, t }; if (id !== null && !was) ui.next = true; render();
 };
 const holesOf = (t) => G.windowAt(s).pillar.flatMap((p, i) => (G.isHole(s, i, t) ? [i] : []));
@@ -167,10 +178,21 @@ function pressPane(key) {
 }
 function decide() { const q = s.quiz.q; answer(q.kind === 'point' ? [...ui.pick].sort((a, b) => a - b) : [...ui.pick][0]); }
 function answer(x) {
-  const key = s.quiz.key, q = s.quiz.q, un = G.unreadIn(s).length; if (!doAct(['answer', x], false)) return; const ok = s.last.ok; ui.result = { key, q, ok, given: x }; ui.pick = new Set(); play(ok ? 'read' : 'wrong'); render();
+  const key = s.quiz.key, q = s.quiz.q, un = G.unreadIn(s).length, n = G.readingsOf(s, key); if (!doAct(['answer', x], false)) return; const ok = s.last.ok; ui.result = { key, q, ok, given: x, keen: ok && n > 1 ? n : 0 }; if (ui.result.keen) { addCount(rec, 'keen'); saveRecords(rec); } ui.pick = new Set(); play(ok ? 'read' : 'wrong'); render();
   if (ok) { shards({ x: 790, y: 160 }, 26); clearTimeout(ui.t); ui.t = setTimeout(() => { if (ui.result?.key === key) closeResult(); }, un === 1 ? 2100 : 1700); }
 }
-function closeResult() { const r = ui.result; if (!r) return; clearTimeout(ui.t); ui = { ...ui, ...clear(), fresh: r.ok ? r.key : null }; ui.say = r.ok ? null : 'もう一度唱えると、また読める'; render(); ui.fresh = null; }
+function closeResult() {
+  const r = ui.result; if (!r) return; clearTimeout(ui.t); const from = r.ok ? $('#page .head .tile')?.getBoundingClientRect() : null;
+  ui = { ...ui, ...clear() }; ui.say = r.ok ? null : 'もう一度唱えると、また読める'; render(); if (from?.width) flyTile(r.key, from);
+}
+// 読めた字が、手帳から字の窓の自分の席へ飛んで、はまる
+function flyTile(key, from) {
+  const pane = $(`[data-act="pane:${key}"]`); if (!pane || settings.calm) return; const to = pane.getBoundingClientRect();
+  const el = document.createElement('div'); el.className = 'ghost tile'; el.dataset.tint = tintOf(key); el.innerHTML = glyph(key); el.style.cssText = `left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px;padding:${from.height * 0.12}px`; document.body.append(el); pane.style.visibility = 'hidden';
+  const dx = to.left + to.width / 2 - from.left - from.width / 2, dy = to.top + to.height / 2 - from.top - from.height / 2, k = to.height / from.height;
+  const land = () => { el.remove(); const n = $(`[data-act="pane:${key}"]`); if (!n) return; n.style.visibility = ''; n.classList.add('fresh'); const at = $('#stage').getBoundingClientRect(); shards({ x: (to.left + to.width / 2 - at.left) / u, y: (to.top + to.height / 2 - at.top) / u }, 10); play('put'); };
+  el.animate([{ transform: 'none' }, { transform: `translate(${dx * 0.4}px, ${dy * 0.4 - 60 * u}px) scale(${0.5 + k / 2}) rotate(-8deg)`, offset: 0.45 }, { transform: `translate(${dx}px, ${dy}px) scale(${k})` }], { duration: 460, easing: 'ease-in-out', fill: 'forwards' }); setTimeout(land, 470); // 終わりの合図は、隠れた画面だと来ない
+}
 
 // ---- こうもりのヒント：願いの答えの穴を、1つずつ教える ----
 const partName = (k) => `「${G.nameOf(k)}」`;
@@ -179,8 +201,15 @@ function hintRead(W) {
   const have = { h: G.readOf(s, 'h'), f: G.readOf(s, 'f'), r: G.readOf(s, 'r') }, line = G.lineOf(s);
   const l = G.unreadIn(s).map((k) => ({ k, p: probe(W, line, k, G.evOf(s, k), have, s.read) })).filter((x) => x.p && (x.p.gain > 0 || !G.evOf(s, x.k).length || s.cool.includes(x.k))).sort((a, b) => a.p.moved - b.p.moved || a.p.left - b.p.left); if (!l.length) return false;
   const { p } = l[0];
-  for (const t of ['h', 'f', 'r']) if ((p.line[p.at][t] ?? null) !== (line[p.at][t] ?? null)) { const id = p.line[p.at][t]; ui.hint = { i: p.at, t, id }; ui.say = id ? `${p.at + 1}段目に ${partName(`${t}:${id}`)}を はめて唱えると、読めない字の手がかりが出るよ` : `${p.at + 1}段目の ${partName(`${t}:${line[p.at][t]}`)}を外して唱えよう`; render(); return true; }
+  for (const [i, g] of p.line.entries()) for (const t of ['h', 'f', 'r']) if ((g[t] ?? null) !== (line[i][t] ?? null)) { const id = g[t]; ui.hint = { i, t, id }; ui.say = id ? `${i + 1}段目に ${partName(`${t}:${id}`)}を はめ${i < p.at ? '、先に絵を変えよう。' : 'て唱えよう。'}読めない字を見分けられるよ` : `${i + 1}段目の ${partName(`${t}:${line[i][t]}`)}を外して唱えよう`; render(); return true; }
   ui.hint = { sing: 1 }; ui.say = 'このまま唱えると、読めない字の手がかりが出るよ'; render(); return true;
+}
+// 今の字（と、この窓の字）では、かなう組み方が見つからない願い。札に「あとで」と出す
+const reach = new Map();
+function canReach(W, i) {
+  const at = `${W.id}${i}|${s.read.length}`; if (reach.has(at)) return reach.get(at);
+  const own = W.pillar.flatMap((g) => g.flatMap((x, j) => (x ? [`${'hfr'[j]}:${x}`] : []))), all = new Set([...s.read, ...own]), have = Object.fromEntries(['h', 'f', 'r'].map((t) => [t, [...all].filter((k) => k[0] === t).map((k) => k.slice(2))]));
+  const A = ANSWERS[W.id]?.[i], ok = !A || A.every((x) => x.every((id, j) => !id || all.has(`${'hfr'[j]}:${id}`))) || !!answerFor(W, W.wishes[i], have, { tries: 6 }); reach.set(at, ok); return ok;
 }
 const later = {}; // 窓 → あとまわしにした時の、読めた字の数。字が増えるまで、塔では次におすすめしない
 function hint() {
@@ -201,7 +230,7 @@ function hint() {
   }
   const nameOf = (i) => `「${WISHES[W.wishes[i].t].text(W.wishes[i])}」`;
   if (!ui.memo) {
-    const need = needOf(wi), from = G.WINDOWS.find((w) => w.id !== W.id && need.some((k) => w.pillar.some((x) => x['hfr'.indexOf(k[0])] === k.slice(2)))); later[W.id] = s.read.length;
+    const need = needOf(wi), from = G.WINDOWS[Math.max(...need.map((k) => G.WINDOWS.findIndex((w) => w.pillar.some((x) => x['hfr'.indexOf(k[0])] === k.slice(2)))))]; later[W.id] = s.read.length;
     ui.say = from ? `${nameOf(wi)}は、あとまわし。${from.name}の字を読んでから、また来よう` : `${nameOf(wi)}は、今の字だと むずかしそう`; ui.away = true; render(); return;
   }
   const { i: at, goal } = ui.memo, name = nameOf(at);
@@ -224,7 +253,7 @@ function renderRoom() {
   $('#name').textContent = quizzing ? '' : W.name; $('#sill').hidden = !!quizzing;
   $('#wishes').innerHTML = W.wishes.map((q, i) => {
     const Q = WISHES[q.t], lit = w.done[i], v = end && Q.now ? Q.now(end, q) : 0, k = Q.goal && end ? Math.min(1, v / Q.goal(q)) : 0;
-    return `<div class="wish ${lit ? 'lit' : ''} ${ui.hint && !lit && ui.memo?.i === i ? 'now' : ''}" data-tip="wish:${i}"><div class="fill" style="--k:${k * 100}%"></div>${wishIcon(q)}<div>${wishText(q)}<small>${lit ? '灯った' : end && Q.goal ? `いま ${man(v)}` : '&nbsp;'}</small></div></div>`;
+    return `<div class="wish ${lit ? 'lit' : ''} ${ui.hint && !lit && ui.memo?.i === i ? 'now' : ''}" data-tip="wish:${i}"><div class="fill" style="--k:${k * 100}%"></div>${wishIcon(q)}<div>${wishText(q)}<small>${lit ? '灯った' : !canReach(W, i) ? '<em>あとで</em>' : end && Q.goal ? `いま ${man(v)}` : '&nbsp;'}</small></div></div>`;
   }).join('');
   if (!busy) viewNow();
   document.body.classList.toggle('singing', !!busy); renderSill(W, w, task, quizzing); renderPillar(W, w, task, quizzing); renderShelf(task); renderPage();
@@ -233,7 +262,7 @@ function renderRoom() {
 function renderSill(W, w, task, quizzing) {
   const at = ui.run && ui.bead > 0 ? ui.run.steps[ui.bead - 1].after : null, f = ui.focus && !ui.run ? G.foresee(s, ui.focus.i) : null, open = !quizzing && !busy;
   const left = f ? `<span class="cap"><b>${ui.focus.i + 1}段目</b>${f.hits.length ? `光る ${f.hits.length}つに当たる` : 'だれにも当たらない'}</span>` : ui.run ? `<span>見なおす</span><button class="bead ${ui.bead === 0 ? 'on' : ''}" data-act="bead:0">始め</button>${ui.run.steps.map((st, i) => `<button class="bead num ${ui.bead === i + 1 ? 'on' : ''}" data-act="bead:${i + 1}">${st.slot + 1}${st.kind ? '＋' : ''}</button>`).join('')}` : w.best ? `<span>この窓の最大 <span class="num">${man(w.best)}</span></span>` : '';
-  $('#sill').innerHTML = `<div class="beads">${left}</div><div class="sum"></div><button class="jewel sing ${open && (task.do === 'chant' || ui.hint?.sing) ? 'nowglow' : ''}" data-act="sing" ${G.lineOf(s).some(G.full) && !quizzing ? '' : 'disabled'}>${busy ? 'とばす' : '唱える'}</button>`;
+  $('#sill').innerHTML = `<div class="beads ${ui.run?.steps.length > 6 ? 'many' : ''}">${left}</div><div class="sum"></div><button class="jewel sing ${open && (task.do === 'chant' || ui.hint?.sing) ? 'nowglow' : ''}" data-act="sing" ${quizzing ? 'disabled' : ''} ${G.lineOf(s).some(G.full) ? '' : 'aria-disabled="true"'}>${busy ? 'とばす' : '唱える'}</button>`;
   sum(at ?? W.scene);
 }
 // いま読んでいる段を、窓のすぐ下に出す（柱と窓を見くらべなくてよいように）
@@ -248,7 +277,7 @@ function renderPillar(W, w, task, quizzing) {
     if (id) {
       if (G.isRead(s, key)) return `<button class="${cls}" ${act} data-tip="part:${key}">${tile(key)}<span class="t">${label(key)}</span></button>`;
       const can = open && G.canQuiz(s, key), n = can ? G.readingsOf(s, key) : 0;
-      return `<button class="${cls} carved ${can ? 'can' : ''}" ${act}>${g(key)}<span class="t">${can ? (n <= 1 ? '読めそう！' : `${n}通りに読める`) : s.cool.includes(key) ? 'また唱えよう' : '？'}</span></button>`;
+      return `<button class="${cls} carved ${can ? 'can' : ''} ${can && n <= 1 ? 'sure' : ''}" ${act}>${g(key)}<span class="t">${can ? (n <= 1 ? '読めそう！' : `あと${n}通り`) : s.cool.includes(key) ? 'また唱えよう' : '？'}</span></button>`;
     }
     if (w.own[i][t]) return `<button class="${cls} own ${focus} ${ui.held?.[0] === t ? 'want' : ''}" ${act} data-tip="part:${key}" data-piece="${key}" data-from="${i}">${tile(key)}<span class="t">${label(key)}</span>${focus && open ? '<span class="x">×</span>' : ''}</button>`;
     if (t === 'r' && !rings) return '<span></span>';
@@ -272,7 +301,7 @@ function renderPage() {
   const page = $('#page'), ask = $('#ask'), r = ui.result, quiz = s.quiz ?? r; page.hidden = ask.hidden = !quiz; if (!quiz) { page.innerHTML = ask.innerHTML = ''; return; }
   const { key, q } = quiz, t = key[0], l = G.evOf(s, key), n = G.readingsOf(s, key), order = q.marks;
   if (r) {
-    page.innerHTML = r.ok ? `<div class="head">${tile(key)}<div><p>読めた！</p><div class="mean">${G.nameOf(key)}</div></div></div><h4>${{ h: 'だれが', f: 'どうなる', r: 'かこみ' }[t]}の字</h4><p>${{ h: '柱の穴にはめると、呪文の当たる相手を変えられる。', f: '柱の穴にはめると、起きる事を変えられる。', r: '丸い穴にはめると、その段の読み方が変わる。' }[t]}</p><div class="evs"><div class="ev big">${mini(q.scene, { hits: q.kind === 'point' ? q.answer : q.hits })}</div>${q.kind === 'pick' ? `<div class="ev big"><span>▶</span>${mini(q.options[q.answer])}</div>` : ''}</div><button class="shut" data-act="ok">もどる</button>`
+    page.innerHTML = r.ok ? `<div class="head">${tile(key)}<div><p>${r.keen ? `${r.keen}通りの中から、見抜いた！` : '読めた！'}</p><div class="mean">${G.nameOf(key)}</div></div></div><h4>${{ h: 'だれが', f: 'どうなる', r: 'かこみ' }[t]}の字</h4><p>${{ h: '柱の穴にはめると、呪文の当たる相手を変えられる。', f: '柱の穴にはめると、起きる事を変えられる。', r: '丸い穴にはめると、その段の読み方が変わる。' }[t]}</p><div class="evs"><div class="ev big">${mini(q.scene, { hits: q.kind === 'point' ? q.answer : q.hits })}</div>${q.kind === 'pick' ? `<div class="ev big"><span>▶</span>${mini(q.options[q.answer])}</div>` : ''}</div><button class="shut" data-act="ok">もどる</button>`
       : `<div class="head">${g(key)}<div><b>ちがう読み方だった</b><p>${q.kind === 'point' ? '光っているのが、当たる物' : '光っているのが、正しい絵'}</p></div></div><h4>この絵も、手がかりに足した</h4>${evidence(key, l)}<p class="note">もう一度唱えると、また読める</p><button class="shut" data-act="ok">もどる</button>`;
   } else page.innerHTML = `<div class="head">${g(key)}<div><b>何と読む？</b><p>${n <= 1 ? '読み方は、もう1つだけ' : `まだ ${n}通りに読める`} <span class="left">${'<i></i>'.repeat(Math.min(n, 8))}</span></p></div></div><h4>${{ h: 'この字が当たった物', f: '光る物に、起きた事', r: 'この字がかこんだ段' }[t]}${order ? '（青い玉＝前の当たり）' : ''}</h4>${evidence(key, l)}<button class="shut" data-act="leave">あとで読む</button>`;
   if (q.kind === 'point') ask.innerHTML = `${r ? '' : `<button class="jewel ok" data-act="decide" ${ui.pick.size ? '' : 'disabled'}>決める</button><div class="line">当たる物を、ぜんぶ押す</div>`}`;
@@ -281,7 +310,7 @@ function renderPage() {
 const LOOK = {
   part: (key) => { const t = key[0], id = key.slice(2), n = G.nameOf(key); return t === 'r' ? `かこみ：${n}` : t === 'h' ? `だれが：${n}` : `どうなる：${n}`; },
   seat: (i) => { const o = shown?.seats[i]; return o ? `${KINDS[o.k].name}　色は${COLORS[o.c]}、数は ${man(o.n)}` : null; },
-  wish: (i) => { const w = G.windowAt(s), q = w.wishes[i]; return G.winOf(s).done[i] ? `かなった願い：${WISHES[q.t].text(q)}` : `願い：唱え終わった絵が「${WISHES[q.t].text(q)}」なら、灯りがつく`; },
+  wish: (i) => { const w = G.windowAt(s), q = w.wishes[i]; return G.winOf(s).done[i] ? `かなった願い：${WISHES[q.t].text(q)}` : !canReach(w, i) ? `「${WISHES[q.t].text(q)}」は、上の窓の字を読んでから、また来よう` : `願い：唱え終わった絵が「${WISHES[q.t].text(q)}」なら、灯りがつく`; },
 };
 const goTo = () => { const all = G.WINDOWS.filter((w) => G.isOpen(s, w.id)), rest = all.filter((w) => later[w.id] !== s.read.length), l = rest.some((w) => !G.winOf(s, w.id).done.every(Boolean) || G.unreadIn(s, w.id).length) ? rest : all, d = (w) => G.winOf(s, w.id); return l.find((w) => !d(w).chants) ?? l.find((w) => !d(w).done[0]) ?? l.find((w) => G.unreadIn(s, w.id).length) ?? [...l].reverse().find((w) => d(w).done.some((x) => !x)) ?? null; };
 function batText() {
@@ -303,19 +332,31 @@ function renderTower() {
   const to = goTo(), li = G.lights(s), over = s.over;
   $('#tower').innerHTML = `<div id="title"><svg viewBox="0 0 580 150" role="img" aria-label="ささやき窓"><defs>${GLASSY.map((l, i) => `<linearGradient id="tl${i}" x1="${i % 2}" y1="0" x2="${1 - (i % 2)}" y2="1">${l.map((c, k) => `<stop offset="${k * 0.34}" stop-color="${c}"/><stop offset="${k * 0.34 + 0.3}" stop-color="${c}"/>`).join('')}</linearGradient>`).join('')}</defs>${[...'ささやき窓'].map((c, i) => `<text x="${58 + i * 112}" y="${118 + (i % 2) * 5}" fill="url(#tl${i})">${c}</text>`).join('')}</svg><div class="en">Whispering Windows</div></div>
     ${ui.ending ? '' : `<div id="goal">${s.over ? 'おわりのない窓で、<br>もっと大きな数を作ろう' : '塔の窓の古い字を読みほどいて、<br>てっぺんで眠る竜を起こそう'}</div><div id="stats"><div>灯り <span class="num">${li}</span> / ${G.LIGHTS}</div><div>読めた字 <span class="num">${s.read.length}</span> / ${G.PARTS}</div>${rec.max.total ? `<div>一番大きな数 <span class="num">${man(rec.max.total)}</span></div>` : ''}${rec.counts.chant ? `<div>唱えた回数 <span class="num">${num(rec.counts.chant)}</span></div>` : ''}${rec.playSec > 60 ? `<div>遊んだ時間 ${time(rec.playSec)}</div>` : ''}</div>`}
-    ${TOWER.map((t) => { const w = G.windowOf(t.id), open = G.isOpen(s, t.id), d = G.winOf(s, t.id).done; return `<button class="tw ${open ? '' : 'lock'} ${to?.id === t.id && !ui.ending ? 'go' : ''}" style="--x:${t.x};--y:${t.y}" data-act="win:${t.id}" aria-label="${w.name}">${open ? `<span class="lamps">${d.map((x) => `<i class="${x ? 'on' : ''}"></i>`).join('')}</span><span class="nm">${w.name}</span>` : `<span class="nm">灯り あと ${w.need - li}</span>`}</button>`; }).join('')}
-    ${ui.ending === 1 ? '' : `<div id="dragon"><svg viewBox="0 0 335 140">${bigDragon(over)}</svg>${over ? '' : '<i>z</i><i>z</i>'}</div>`}
+    ${TOWER.map((t) => { const w = G.windowOf(t.id), open = G.isOpen(s, t.id), d = G.winOf(s, t.id).done; return `<button class="tw ${open ? '' : 'lock'} ${to?.id === t.id && !ui.ending ? 'go' : ''} ${news.includes(t.id) ? 'news' : ''}" style="--x:${t.x};--y:${t.y}" data-act="win:${t.id}" aria-label="${w.name}">${open ? `<span class="lamps">${d.map((x) => `<i class="${x ? 'on' : ''}"></i>`).join('')}</span><span class="nm">${w.name}</span>` : `<span class="nm">灯り あと ${w.need - li}</span>`}</button>`; }).join('')}
+    ${ui.ending === 1 && ui.up ? '' : `<div id="dragon" class="${ui.ending === 1 ? 'up' : ''}"><svg viewBox="0 0 335 140">${bigDragon(over)}</svg>${over ? '' : '<i>z</i><i>z</i>'}</div>`}
     ${over && !ui.ending ? `<button id="free" data-act="free"><span>おわりの<br>ない窓</span></button>` : ''}
     ${ui.ending ? `<div id="end">${ui.ending === 2 ? `<div class="card"><h2>竜が、起きた！</h2><p>読めた字は ${s.read.length}、唱えた回数は ${num(Object.values(s.win).reduce((a, w) => a + w.chants, 0))}。${li < G.LIGHTS ? `<br>塔の灯りは ${li} / ${G.LIGHTS}。まだ灯っていない窓が、待っている。` : '<br>塔の灯りは、ぜんぶともった。'}<br>「おわりのない窓」が開いた。字の並びも絵も、毎回変わる。</p><button class="jewel ok" data-act="endok">塔へもどる</button></div>` : ''}</div>` : ''}`;
 }
+// 塔に出た時、開いたばかりの窓が光って開く
+function showNews() {
+  if (!news.length || ui.screen !== 'tower' || ui.ending) return; const l = TOWER.filter((t) => news.includes(t.id)); play('open');
+  l.forEach((t, i) => setTimeout(() => { if (ui.screen === 'tower') shards({ x: t.x, y: t.y }, 20); }, 180 + i * 160)); setTimeout(() => { news.length = 0; }, 900);
+}
 function ending() {
+  rec.woke = 1; saveRecords(rec);
   ui = { ...ui, ...clear(), screen: 'tower', ending: 1 }; play('wake'); render();
-  const e = document.createElement('div'); e.id = 'fly'; e.innerHTML = `<svg viewBox="0 0 335 140">${bigDragon(true)}</svg>`; $('#tower').append(e);
+  // 目をさます → 塔の窓が下から順に光る → 羽ばたいて、塔のまわりを2周する
+  if (!settings.calm) [...TOWER].sort((a, b) => b.y - a.y).forEach((t, i) => setTimeout(() => { shards({ x: t.x, y: t.y }, 14); play('step', i); }, 200 + i * 130));
+  setTimeout(takeOff, settings.calm ? 300 : 1500);
+}
+function takeOff() {
+  if (ui.ending !== 1) return; ui.up = true; play('open'); render();
+  const e = document.createElement('div'); e.id = 'fly'; e.innerHTML = `<svg viewBox="0 -30 400 280">${flyDragon()}</svg>`; $('#tower').append(e);
   const T = settings.calm ? 600 : 5200; let t = 0; ui.fly = (dt) => {
-    t += dt; const k = Math.min(1, t / T), a = -Math.PI / 2 + k * Math.PI * 4, rx = 330 * Math.sin(k * Math.PI), ry = 210 * Math.sin(k * Math.PI), x = 868 + Math.cos(a) * rx - 125, y = 60 + ry + Math.sin(a) * ry - 46 * (1 - k), f = -Math.sin(a) >= 0 ? -1 : 1;
-    e.style.left = `${x * u}px`; e.style.top = `${y * u}px`; e.style.transform = `scale(${f * (Math.sin(a) > 0 ? 1.12 : 0.86)}, ${Math.sin(a) > 0 ? 1.12 : 0.86}) rotate(${Math.sin(t / 160) * 3}deg)`; e.style.zIndex = Math.sin(a) > 0 ? 7 : 0;
-    if (Math.random() < 0.5) shards({ x: x + 125, y: y + 60 }, 2);
-    if (k >= 1) { ui.fly = null; ui.ending = 2; play('open'); render(); }
+    t += dt; const k = Math.min(1, t / T), a = -Math.PI / 2 + k * Math.PI * 4, rx = 330 * Math.sin(k * Math.PI), ry = 210 * Math.sin(k * Math.PI), x = 868 + Math.cos(a) * rx - 150, y = 70 + ry + Math.sin(a) * ry - 90, f = -Math.sin(a) >= 0 ? -1 : 1;
+    e.style.left = `${x * u}px`; e.style.top = `${y * u}px`; e.style.transform = `scale(${f * (Math.sin(a) > 0 ? 1.12 : 0.86)}, ${Math.sin(a) > 0 ? 1.12 : 0.86}) rotate(${Math.sin(t / 160) * 3}deg) translateY(${Math.sin(t / 170) * 7 * u}px)`; e.style.zIndex = Math.sin(a) > 0 ? 7 : 0;
+    if (Math.random() < 0.5) shards({ x: x + 150, y: y + 120 }, 2);
+    if (k >= 1) { ui.fly = null; ui.up = false; ui.ending = 2; play('open'); render(); }
   };
 }
 
@@ -328,7 +369,7 @@ function enter(id) {
 function onAct(a, el) {
   if (a === 'help') { openGlossary(); return; } if (a === 'settings') { openSettings(); return; }
   if (a === 'sing') { sing(); return; }
-  if (a === 'tower') { if (busy) { skip = true; wakeUp?.(); } if (s.quiz) doAct(['leave'], false); ui = { ...ui, ...clear(), screen: 'tower' }; play('tap'); render(); return; }
+  if (a === 'tower') { if (busy) { skip = true; wakeUp?.(); } if (s.quiz) doAct(['leave'], false); ui = { ...ui, ...clear(), screen: 'tower' }; if (!busy) { play('tap'); render(); showNews(); } return; }
   if (busy) { skip = true; wakeUp?.(); return; }
   if (a.startsWith('win:')) enter(a.slice(4)); else if (a === 'free') enter(G.FREE); else if (a === 'endok') { ui = { ...ui, ...clear() }; render(); } else if (a === 'hint') hint();
   else if (a.startsWith('slot:')) { const [, i, t] = a.split(':'); if (s.quiz || ui.result) return; pressSlot(Number(i), t); } else if (a.startsWith('pane:')) { if (!s.quiz && !ui.result) pressPane(a.slice(5)); } else if (a.startsWith('bead:')) replay(Number(a.slice(5)));
@@ -386,7 +427,7 @@ function openSettings() {
     on('volume', 'input', (e) => { settings.volume = Number(e.target.value); keep(); play('step', 3); }); on('bgm', 'input', (e) => { settings.bgm = Number(e.target.value); keep(); }); on('mute', 'change', (e) => { settings.mute = e.target.checked; keep(); });
     on('speed', 'input', (e) => { settings.speed = Number(e.target.value); keep(); }); on('calm', 'change', (e) => { settings.calm = e.target.checked; fx.setCalm(settings.calm); keep(); fit(); render(); });
     on('export', 'click', () => { io.value = exportText(s); io.select(); });
-    on('import', 'click', () => { try { s = importText(io.value); runResume(s); ui = { ...ui, ...clear(), screen: 'tower' }; persist(); render(); closeDialog('import'); } catch (err) { io.value = ''; io.placeholder = err.message; } });
+    on('import', 'click', () => { try { s = importText(io.value); rec.woke = s.over ? 1 : 0; runResume(s); ui = { ...ui, ...clear(), screen: 'tower' }; persist(); render(); closeDialog('import'); } catch (err) { io.value = ''; io.placeholder = err.message; } });
     on('playlog', 'click', exportPlaylog);
     const reset = el.querySelector('[data-act=reset]'); let armed = -1e9;
     reset.addEventListener('click', () => { if (performance.now() - armed > 3000) { armed = performance.now(); reset.textContent = 'もう一度押すと消える'; return; } wipe(); fresh(); rec.miss = {}; ui = { ...ui, ...clear(), screen: 'tower' }; persist(); render(); closeDialog('reset'); });
@@ -400,19 +441,23 @@ const make = (at, { read = [], done = {}, over = false, own = null, chants = 3 }
 const room = (o) => { ui = { ...ui, ...clear(), screen: 'room', ...o }; };
 const sung = () => { const before = s, res = G.chant(G.windowAt(s).scene, G.lineOf(s)); s = G.act(s, ['chant']); ui.run = res; ui.bead = res.steps.length; return before; };
 const FULL = Object.fromEntries(IDS.map((id) => [id, [1, 1, 1]]));
-scene('start', 'はじまり（塔の外）', () => { s = G.newGame(1); rec = { ...loadRecords(), counts: {}, max: {}, playSec: 0 }; });
+scene('start', 'はじまり（塔の外）', () => { s = G.newGame(1); rec = { ...loadRecords(), counts: {}, max: {}, playSec: 0, woke: 0 }; });
 scene('first', 'まきばの窓（始めて開いた時）', () => { s = G.newGame(1); room(); });
 scene('sung', '始めて唱えた後（読める字が光る）', () => { s = G.newGame(1); room(); sung(); });
 scene('read-h', '読む：だれが（当たる物を押す）', () => { s = G.newGame(1); room(); sung(); s = G.act(s, ['quiz', 'h:plant']); });
 scene('read-f', '読む：どうなる（絵を選ぶ）', () => { s = G.newGame(1); room(); sung(); s = G.act(s, ['quiz', 'f:sheep']); });
 scene('right', '読めた時', () => { s = G.newGame(1); room(); sung(); s = G.act(s, ['quiz', 'h:plant']); const q = s.quiz.q; s = G.act(s, ['answer', q.answer]); ui.result = { key: 'h:plant', q, ok: true }; });
 scene('wrong', '読みちがえた時', () => { s = G.newGame(1); room(); sung(); s = G.act(s, ['quiz', 'f:sheep']); const q = s.quiz.q; s = G.act(s, ['answer', (q.answer + 1) % 4]); ui.result = { key: 'f:sheep', q, ok: false }; });
-scene('play', '遊んでいる所（いちばの窓）', () => { s = make('market', { read: partsIn('meadow', 'snow', 'harbor', 'market'), done: { meadow: [1, 1, 1], snow: [1, 1, 0], harbor: [1, 0, 0], market: [1, 0, 0] }, own: [{}, { f: 'crowd' }, { h: 'made' }, { f: 'double' }] }); room(); sung(); });
-scene('focus', 'はめる所を選んだ時（先に、当たる相手が見える）', () => { s = make('forest', { read: partsIn(...IDS.slice(0, 6)), done: { meadow: [1, 1, 1], snow: [1, 1, 1], harbor: [1, 1, 0], night: [1, 1, 0], market: [1, 1, 0] }, own: [{}, { f: 'double' }, { h: 'animal' }, {}, {}] }); room({ focus: { i: 2, t: 'h' } }); });
-scene('full', 'てっぺんの窓（字がたくさん）', () => { s = make('top', { read: partsIn(...IDS), done: { ...FULL, top: [1, 0, 0] }, own: [{ f: 'crowd' }, { h: 'animal' }, { h: 'red', f: 'double', r: 'again' }, { h: 'wing' }, { h: 'animal', f: 'motley', r: null }, { f: 'lonely' }] }); room(); sung(); });
+scene('play', '遊んでいる所（いちばの窓）', () => { s = make('market', { read: partsIn('meadow', 'snow', 'harbor', 'market'), done: { meadow: [1, 1, 1], snow: [1, 1, 0], harbor: [1, 0, 0], market: [1, 0, 0] }, own: [{ h: 'animal' }, {}, { f: 'crowd' }, { f: 'double' }] }); room(); sung(); });
+// 見せ場の1つ手前：あと1回唱えると、願いがかなう・竜が起きる（tools/film.mjs で見る）
+const ownFor = (id, i) => ANSWERS[id][i].map((g, k) => Object.fromEntries(g.flatMap((x, j) => (x && !G.windowOf(id).pillar[k][j] ? [['hfr'[j], x]] : []))));
+scene('almost', 'あと1回唱えると、窓がぜんぶ灯る', () => { s = make('forest', { read: partsIn(...IDS.slice(0, 7)), done: { meadow: [1, 1, 1], snow: [1, 1, 0], harbor: [1, 1, 0], night: [1, 1, 1], market: [1, 1, 0], clock: [1, 0, 0], forest: [1, 1, 0] }, own: ownFor('forest', 2) }); room(); });
+scene('dawn', 'あと1回唱えると、竜が起きる', () => { s = make('top', { read: partsIn(...IDS), done: { ...FULL, snow: [1, 1, 0], top: [1, 0, 0] }, own: ownFor('top', 1) }); room(); });
+scene('focus', 'はめる所を選んだ時（先に、当たる相手が見える）', () => { s = make('forest', { read: partsIn(...IDS.slice(0, 6)), done: { meadow: [1, 1, 1], snow: [1, 1, 1], harbor: [1, 1, 0], night: [1, 1, 0], market: [1, 1, 0] }, own: [{ h: 'plant', f: 'sheep' }, {}, {}, { f: 'double' }, { h: 'animal' }] }); room({ focus: { i: 4, t: 'h' } }); });
+scene('full', 'てっぺんの窓（字がたくさん）', () => { s = make('top', { read: partsIn(...IDS), done: { ...FULL, top: [1, 0, 0] }, own: [{ h: 'animal', f: 'gold' }, {}, { h: 'red', f: 'double' }, { h: 'wing' }, { h: 'even', f: 'motley' }, { f: 'lonely', r: 'again' }] }); room(); sung(); });
 for (const id of IDS.slice(1)) scene(id, `${G.windowOf(id).name}（着いた時）`, () => { const k = IDS.indexOf(id); s = make(id, { read: partsIn(...IDS.slice(0, k)), done: Object.fromEntries(IDS.slice(0, k).map((x) => [x, [1, 1, 1]])) }); room(); });
-scene('ring', '読む：かこみ', () => { s = make('night', { read: partsIn('meadow', 'snow', 'harbor'), done: { meadow: [1, 1, 1] }, own: [{ f: 'double' }, {}, { h: 'white' }, { h: 'animal', f: 'red' }] }); room(); sung(); s = G.act(s, ['quiz', 'r:again']); });
-scene('order', '読む：前の字に よる字（青い玉）', () => { s = make('clock', { read: partsIn('meadow', 'snow', 'harbor', 'night'), done: { meadow: [1, 1, 1] }, own: [{}, { f: 'double' }, { h: 'animal' }, { f: 'white' }, { f: 'crowd' }] }); room(); sung(); s = G.act(s, ['quiz', 'h:same']); });
+scene('ring', '読む：かこみ', () => { s = make('night', { read: partsIn('meadow', 'snow', 'harbor'), done: { meadow: [1, 1, 1] }, own: [{ h: 'white' }, { f: 'double' }, {}, { h: 'animal', f: 'white' }] }); room(); sung(); s = G.act(s, ['quiz', 'r:again']); });
+scene('order', '読む：前の字に よる字（青い玉）', () => { s = make('clock', { read: partsIn('meadow', 'snow', 'harbor', 'night'), done: { meadow: [1, 1, 1] }, own: [{ h: 'animal', f: 'white' }, { f: 'double' }, {}, { f: 'crowd' }, {}] }); room(); sung(); s = G.act(s, ['quiz', 'h:same']); });
 scene('long', '一番長くなる数（はみ出しの確かめ）', () => { s = make('snow', { read: partsIn(...IDS), done: FULL, own: [{ h: 'animal', f: 'crowd', r: 'again' }, { r: 'near' }, { r: 'echo' }] }); room(); sung(); const big = ui.run.scene.seats.map((o) => o && { ...o, n: o.n * 98765 }); ui.run = { ...ui.run, steps: ui.run.steps.map((x) => ({ ...x, after: { ...ui.run.scene, seats: big } })), scene: { ...ui.run.scene, seats: big } }; rec = { ...rec, counts: { chant: 9999 }, max: { total: 123456789 }, playSec: 50000 }; });
 scene('map', '塔の外（途中）', () => { s = make('night', { read: partsIn('meadow', 'snow', 'harbor'), done: { meadow: [1, 1, 1], snow: [1, 1, 0], harbor: [1, 1, 0] } }); rec = { ...rec, counts: { chant: 9999 }, max: { total: 123456789 }, playSec: 50000 }; });
 scene('end', '終わり', () => { s = make('top', { read: partsIn(...IDS), done: { ...FULL, snow: [1, 1, 0], top: [1, 1, 0] }, over: true }); ui.ending = 2; });
@@ -427,6 +472,7 @@ if (TEST && SCENES[SCENE]) { then = SCENES[SCENE].setup() ?? null; runResume(s);
 addEventListener('resize', () => { fit(); render(); });
 fit(); render(); then?.();
 if (!TEST) startPlaylog();
+if (!TEST && s.over && !rec.woke) ending();
 startMenu({ on: () => (ui.screen === 'tower' ? $('#tower') : null) });
 if (TEST) window.__ww = { get s() { return s; }, get ui() { return ui; }, get busy() { return busy; } };
 window.__scenes = Object.entries(SCENES).map(([name, v]) => ({ name, note: v.note }));

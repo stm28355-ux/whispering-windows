@@ -10,7 +10,7 @@ export const baseLine = (w) => w.pillar.map(([h, f, r]) => ({ h: h ?? null, f: f
 export const wishScore = (w) => (r) => {
   if (granted(w, r.scene)) return 1e12;
   const W = WISHES[w.t]; if (W.goal) return W.now(r.scene, w);
-  const o = r.scene.seats.filter(Boolean), few = o.length < 3 ? 50 : 0;
+  const o = r.scene.seats.filter(Boolean), few = o.length ? 0 : 50;
   return 1000 + ({ color: () => -few - o.filter((x) => x.c !== w.c).length, same: () => -few - o.filter((x) => x.k !== w.k).length, full: () => -r.scene.seats.filter((x) => x === null).length, even: () => -few - new Set(o.map((x) => x.n)).size - (Math.min(...o.map((x) => x.n)) < w.n ? 1 : 0), last: () => -o.length, sky: () => r.scene.seats.slice(0, r.scene.w).filter((x) => x && WISHES.sky.ok({ w: 1, seats: [x] })).length })[w.t]();
 };
 // 登り方：でたらめに組んで、1か所ずつ良くする。have＝{ h:[…], f:[…], r:[…] }
@@ -52,14 +52,29 @@ export function answerFor(w, wish, have, opt = {}) {
 // 読めない字 key に、手がかりが一番ふえるはめ方。返す物は { line, left（残る読み方の数）, gain }、なければ null
 export function probe(w, line, key, ev, have, known) {
   const [t, id] = key.split(':'), at = w.pillar.findIndex((p) => p['hfr'.indexOf(t)] === id); if (at < 0) return null;
-  const now = readings(key, ev, known).length, open = ['h', 'f', 'r'].filter((x, j) => !w.pillar[at][j] && (x !== 'r' || line[at].r)), opts = (x) => (x === 'r' ? [line[at].r, null] : [line[at][x], ...have[x].filter((y) => y !== line[at][x])].filter(Boolean));
-  const tries = open.reduce((l, x) => l.flatMap((g) => opts(x).map((y) => ({ ...g, [x]: y }))), [line[at]]).filter((g) => g.h && g.f).slice(0, 260);
-  let best = null;
-  for (const g of tries) {
-    const L = line.map((x, i) => (i === at ? g : { ...x })); for (const x of ['h', 'f', 'r']) if (g[x]) L.forEach((y, i) => { if (i !== at && y[x] === g[x] && !w.pillar[i]['hfr'.indexOf(x)]) y[x] = line[at][x]; });
-    const e = gather(L, chant(w.scene, L), (k) => k === key)[key]; if (!e?.some((x) => x.hits.length)) continue;
-    const left = readings(key, keep(key, ev, e), known).length, moved = ['h', 'f', 'r'].filter((x) => (g[x] ?? null) !== (line[at][x] ?? null)).length;
-    if (!best || left < best.left || (left === best.left && moved < best.moved)) best = { line: L, left, moved, at, gain: now - left };
-  }
+  const now = readings(key, ev, known).length;
+  // その段の穴に入れられる組（今の字が先）
+  const fills = (q) => ['h', 'f', 'r'].filter((x, j) => !w.pillar[q][j] && (x !== 'r' || line[q].r)).reduce((l, x) => l.flatMap((g) => (x === 'r' ? [line[q].r, null] : [line[q][x], ...have[x].filter((y) => y !== line[q][x])].filter(Boolean)).map((y) => ({ ...g, [x]: y }))), [line[q]]).filter((g) => g.h && g.f).slice(0, 300);
+  // はめる。同じ字を持っていた段とは入れかえる
+  const put = (L0, q, g) => { const L = L0.map((x, i) => (i === q ? g : { ...x })); for (const x of ['h', 'f', 'r']) if (g[x]) L.forEach((y, i) => { if (i !== q && y[x] === g[x] && !w.pillar[i]['hfr'.indexOf(x)]) y[x] = L0[q][x]; }); return L; };
+  const look = (L) => { const e = gather(L, chant(w.scene, L), (k) => k === key)[key]; if (!e?.some((x) => x.hits.length)) return null;
+    let moved = 0; L.forEach((g, i) => ['h', 'f', 'r'].forEach((x) => { if ((g[x] ?? null) !== (line[i][x] ?? null)) moved++; })); const left = readings(key, keep(key, ev, e), known).length; return { line: L, left, moved, at, gain: now - left }; };
+  const better = (p, q) => !q || p.left < q.left || (p.left === q.left && p.moved < q.moved);
+  const own = fills(at).map((g) => look(put(line, at, g))).filter(Boolean).sort((p, q) => p.left - q.left || p.moved - q.moved);
+  let best = own[0] ?? null; if (best && best.left <= 1 && best.moved <= 1) return best;
+  // 前の段で、先に絵を変えてから読む
+  for (const L0 of (line[at].h && line[at].f ? [line] : own.slice(0, 3).map((p) => p.line))) for (let q = 0; q < at; q++) for (const g of fills(q)) { const p = look(put(L0, q, g)); if (p && better(p, best)) best = p; }
   return best;
+}
+// 着いた時の字（known）だけで、この窓の字を1つずつ読みほどく。left＝1つに絞れない字、sings＝唱えた回数、first＝その字を始めて当てた時に残る読み方の数
+export function decipher(w, known0, max = 14) {
+  const mine = [...new Set(w.pillar.flatMap((p) => p.flatMap((x, j) => (x ? [`${'hfr'[j]}:${x}`] : []))))].filter((k) => !known0.includes(k)), first = {}; let known = [...known0], line = baseLine(w), ev = {}, sings = 0;
+  const has = (k) => ev[k]?.some((e) => e.hits.length), left = () => mine.filter((k) => !known.includes(k)), count = (k) => readings(k, ev[k] ?? [], known).length;
+  const sing = (L) => { sings++; for (const [k, l] of Object.entries(gather(L, chant(w.scene, L), (x) => !known.includes(x)))) { ev[k] = keep(k, ev[k] ?? [], l); if (has(k)) first[k] ??= count(k); } for (let up = true; up;) { up = false; for (const k of left()) if (has(k) && count(k) <= 1) { known.push(k); up = true; } } };
+  if (line.some((g) => g.h && g.f)) sing(line);
+  while (left().length && sings < max) {
+    const have = Object.fromEntries(['h', 'f', 'r'].map((t) => [t, known.filter((k) => k[0] === t).map((k) => k.slice(2))]));
+    const c = left().map((k) => ({ k, p: probe(w, line, k, ev[k] ?? [], have, known) })).filter((x) => x.p && (x.p.gain > 0 || !has(x.k))).sort((a, b) => a.p.left - b.p.left)[0]; if (!c) break; line = c.p.line; sing(line);
+  }
+  return { left: left(), sings, first };
 }

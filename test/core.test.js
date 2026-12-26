@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { act, canAct, foresee, lights, newGame, nextTask, readingsOf, segmentOf, unreadIn } from '../src/core/game.js';
+import { SAVE_VERSION, act, canAct, foresee, isSave, lights, newGame, windowAt, nextTask, readingsOf, segmentOf, unreadIn } from '../src/core/game.js';
 import { chant, HEADS, FEET } from '../src/core/spell.js';
 import { granted, sceneOf, WINDOWS } from '../src/core/windows.js';
 import { playThrough } from '../src/core/bot.js';
 import { readings } from '../src/core/read.js';
+import { endless } from '../src/core/endless.js';
 
 const play = (s, ...l) => l.reduce((x, a) => { const y = act(x, a); assert.notEqual(y, x, JSON.stringify(a)); return y; }, s);
 const know = (s, key) => { const t = act(s, ['quiz', key]); assert.ok(t.quiz, key); return act(t, ['answer', t.quiz.q.answer]); };
@@ -24,8 +25,8 @@ test('はじめの窓：唱える → 読む → はめる → もう一度唱�
   assert.equal(lights(s), 1); assert.equal(nextTask(s).do, 'read');
   s = know(know(s, 'h:plant'), 'f:sheep'); assert.deepEqual(unreadIn(s), ['h:animal', 'f:double']);
   s = play(s, ['put', 1, 'f', 'sheep'], ['chant']); s = know(s, 'h:animal');
-  s = play(s, ['put', 2, 'h', 'animal']); assert.equal(foresee(s, 2).hits.length, 4);
-  s = play(s, ['chant']); s = know(s, 'f:double'); assert.equal(s.read.length, 4); assert.equal(lights(s), 2);
+  s = play(s, ['put', 2, 'h', 'animal']); assert.equal(foresee(s, 2).hits.length, 5);
+  s = play(s, ['chant']); s = know(s, 'f:double'); assert.equal(s.read.length, 4); assert.equal(lights(s), 2); // 5 と 14
   s = play(s, ['put', 1, 'f', 'double'], ['chant']); assert.equal(lights(s), 3); assert.equal(nextTask(s).do, 'map');
 });
 test('読み違えると、もう一度唱えるまで読めない。正しい絵が手がかりに残る', () => {
@@ -59,4 +60,16 @@ test('保存して読み直しても、手がかりの読み方が変わらな�
   let s = play(newGame(1), ['chant']); const back = JSON.parse(JSON.stringify(s));
   assert.deepEqual(back, s); for (const k of Object.keys(s.ev)) assert.equal(readingsOf(back, k), readingsOf(s, k));
   for (const w of WINDOWS) assert.deepEqual(JSON.parse(JSON.stringify(w.scene)), w.scene);
+});
+test('「前の字が当たった物」は、当たった物どうしが上下で入れかわっても、同じ物をさす', () => {
+  const S = sceneOf([['cat white 1', 'star red 1'], ['fox blue 2', 'moon gold 1']]), r = chant(S, [{ h: 'animal', f: 'sink', r: null }, { h: 'same', f: 'double', r: null }]);
+  assert.deepEqual(r.scene.seats.filter((o) => o.n > 1).map((o) => o.k).sort(), r.steps[1].hits.map((i) => r.steps[1].before.seats[i].k).sort()); assert.ok(r.steps[1].hits.every((i) => ['cat', 'fox'].includes(r.steps[1].before.seats[i].k)));
+});
+test('塔の灯りは、おわりのない窓を数えない。目当ての数は、その窓で届く大きさ', () => {
+  let s = { ...newGame(1), over: true }; s = act(s, ['go', 'free']); s = { ...s, win: { free: { own: windowAt(s).pillar.map(() => ({})), done: [1, 1, 1], best: 1, chants: 1 } } }; assert.equal(lights(s), 0);
+  for (let k = 1; k <= 12; k++) { const n = endless(k * 977).wishes.map((w) => w.n); assert.ok(n[0] < n[1] && n[1] < n[2] && n[0] >= 20, n.join()); }
+});
+test('こわれた保存は、読みこまない', () => {
+  const s = newGame(1); assert.ok(isSave(s)); assert.ok(isSave(JSON.parse(JSON.stringify(play(s, ['chant'])))));
+  for (const x of [null, {}, { v: SAVE_VERSION }, { ...s, read: ['h:nothing'] }, { ...s, at: 'x' }, { ...s, win: { snow: { own: [], done: [] } } }]) assert.equal(isSave(x), false);
 });

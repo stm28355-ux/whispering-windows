@@ -74,13 +74,12 @@ const empties = (s) => s.seats.filter((o) => o === null).length;
 // 上（下）の席と入れかわる。いっせいに動くので、上の段から順に入れかえる
 const shift = (dir) => (s, h) => {
   const seats = [...s.seats];
-  const moved = new Map();
   for (const i of dir < 0 ? h : [...h].reverse()) {
     const j = i + dir * s.w;
     if (j < 0 || j >= seats.length || seats[j] === 0) continue;
-    [seats[i], seats[j]] = [seats[j], seats[i]]; moved.set(i, j);
+    [seats[i], seats[j]] = [seats[j], seats[i]];
   }
-  return { ...s, seats, moved };
+  return { ...s, seats, moved: new Map(h.map((i) => [i, seats.indexOf(s.seats[i])])) };
 };
 
 // あし（どうなる）：act(scene, 当たった席) → 新しい scene

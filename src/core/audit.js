@@ -2,7 +2,7 @@
 import { COLORS, FEET, HEADS, KINDS, RINGS, chant, full } from './spell.js';
 import { WINDOWS, WISHES, granted } from './windows.js';
 import { ANSWERS } from './answers.js';
-import { holesOf } from './solve.js';
+import { decipher, holesOf } from './solve.js';
 import { quiz, readings } from './read.js';
 
 export const ALL_PARTS = [...Object.keys(HEADS).map((k) => `h:${k}`), ...Object.keys(FEET).map((k) => `f:${k}`), ...Object.keys(RINGS).map((k) => `r:${k}`)];
@@ -22,6 +22,8 @@ export function auditShown() {
     for (const o of w.scene.seats) if (o && (!KINDS[o.k] || !COLORS[o.c] || !(o.n >= 1))) out.push(`${w.name}：おかしな物 ${JSON.stringify(o)}`);
     if (new Set(w.rows.map((r) => r.length)).size > 1) out.push(`${w.name}：段の長さが違う`);
     // 始めから唱えられる・始めからはかなっていない（まきばの1つ目だけは、唱えるだけでかなう）
+    // 前の窓の字を持って来れば、この窓の字は、試すだけで1つに絞れる
+    const known = WINDOWS.slice(0, WINDOWS.indexOf(w)).flatMap(carvedIn), D = decipher(w, [...new Set(known)]); if (D.left.length) out.push(`${w.name}：いくら試しても絞れない字 ${D.left.join('・')}`);
     if (!w.pillar.some(([h, f]) => h && f) && w.id !== 'top') out.push(`${w.name}：始めに唱えられる字がない`);
     w.wishes.forEach((q, i) => {
       if (granted(q, w.scene)) out.push(`${w.name}：願い${i + 1}が、唱える前からかなっている`);

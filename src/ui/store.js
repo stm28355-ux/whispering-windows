@@ -1,5 +1,5 @@
 // 保存（ブラウザに自動）・設定・記録・書き出しと読み込み。?test のときは別の場所に保存する。
-import { SAVE_VERSION } from '../core/game.js';
+import { isSave } from '../core/game.js';
 import { TEST } from './test.js';
 
 const ID = 'whispering-windows';
@@ -12,7 +12,7 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); retu
 
 export function load() {
   const o = read(KEY, null);
-  return o && o.v === SAVE_VERSION ? o : null;
+  return isSave(o) ? o : null;
 }
 export const save = (s) => write(KEY, s);
 export const wipe = () => localStorage.removeItem(KEY);
@@ -31,8 +31,8 @@ export const setMax = (r, k, v) => { r.max[k] = Math.max(r.max[k] ?? 0, v); };
 
 export const exportText = (s) => JSON.stringify({ game: ID, ...s });
 export function importText(text) {
-  const o = JSON.parse(text);
-  if (o.game !== ID || o.v !== SAVE_VERSION) throw new Error('このゲームの書き出しではありません');
+  let o = null; try { o = JSON.parse(text); } catch { /* 下で断る */ }
+  if (o?.game !== ID || !isSave(o)) throw new Error('このゲームの書き出しではありません');
   delete o.game;
   return o;
 }

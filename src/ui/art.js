@@ -88,6 +88,11 @@ export const pic = (k, c, cls = '') => `<svg class="pic ${cls}" viewBox="-3 -4 1
 export const BAT = (() => { const { p, o, l, eye, blush } = kit('dusk'); return `<g stroke="${LEAD}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">${l('M44 4v16M56 4v16', 4)}${p('M34 30Q10 26 4 50Q4 66 12 72Q14 62 22 64Q24 56 34 60z', 2)}${p('M66 30Q90 26 96 50Q96 66 88 72Q86 62 78 64Q76 56 66 60z', 3)}${l('M32 34Q18 40 12 70M68 34Q82 40 88 70', 2)}${p('M32 36Q32 18 50 18T68 36Q68 60 50 60T32 36z', 1)}${p('M42 36Q42 26 50 26T58 36Q58 52 50 52T42 36z', 'cream1')}${p('M30 78Q24 98 32 98Q42 94 42 86zM70 78Q76 98 68 98Q58 94 58 86z', 2)}${p('M28 68Q28 50 50 50T72 68Q72 88 50 88T28 68z', 1)}${eye(40, 70, 4.6)}${eye(60, 70, 4.6)}${blush(33, 62)}${blush(67, 62)}${l('M46 62q4-3 8 0', 1.8)}${p('M47 62l2-4l1 3z', '#fff', 'stroke-width="1"')}</g>`; })();
 
 // 塔の屋根にいる竜（大きな1枚。横顔）。寝ている時と、起きた時
+const dragonHead = (awake) => {
+  const { p, o, l } = kit('red'), seg = (list) => list.map(([d, t]) => p(d, t)).join('');
+  return seg([['M52 74Q44 48 58 34L76 58z', 'cream2'], ['M74 66Q72 40 90 30L96 62z', 'cream2'], ['M98 78L122 66L116 88L128 98L106 104z', 3], ['M30 92Q34 62 66 58Q96 58 104 84Q106 110 84 120L52 104z', 1], ['M30 92Q8 94 4 110Q2 126 20 130H64Q82 130 84 120L52 104z', 0], ['M6 118Q30 122 60 118L84 120Q82 130 64 132H20Q8 130 6 118z', 'cream1']]) + o(14, 107, 2.6, LEAD, 2)
+    + (awake ? '<g stroke="none"><circle cx="62" cy="84" r="9" fill="#fff"/><circle cx="60" cy="84" r="6.5" fill="' + LEAD + '"/><circle cx="57.5" cy="81" r="2.4" fill="#fff"/></g>' + l('M52 74Q62 68 74 76', 3) : l('M50 86Q61 95 73 86', 4) + l('M53 90l-3 4M61 92v5M69 90l3 4', 2.4)) + '<ellipse cx="78" cy="100" rx="7" ry="4.5" fill="#ff8fa3" opacity=".75" stroke="none"/>';
+};
 export const bigDragon = (awake = false) => {
   const { p, o, l } = kit('red'); const g = (d, t, x) => p(d, t, x);
   const seg = (list) => list.map(([d, t]) => p(d, t)).join('');
@@ -96,8 +101,18 @@ export const bigDragon = (awake = false) => {
   const wing = seg([['M150 92Q138 58 160 30L176 70z', 2], ['M160 30Q190 16 224 22L186 74L176 70z', 1], ['M224 22Q246 40 246 62Q222 58 204 78L186 74z', 2], ['M150 92L176 70L186 74L204 78Q190 98 168 100z', 3]]);
   const tail = seg([['M268 118Q300 116 302 90L320 92Q322 134 270 136z', 2], ['M302 90L298 62L314 46L328 66L320 92z', 3]]);
   const belly = seg([['M62 118Q100 100 150 104L150 136H70z', 'cream1'], ['M150 104Q210 104 268 118L270 136H150z', 'cream2']]) + l('M92 108L94 136M122 104L122 136M180 104L180 136M212 107L212 136M242 112L242 136', 2);
-  const head = seg([['M52 74Q44 48 58 34L76 58z', 'cream2'], ['M74 66Q72 40 90 30L96 62z', 'cream2'], ['M98 78L122 66L116 88L128 98L106 104z', 3], ['M30 92Q34 62 66 58Q96 58 104 84Q106 110 84 120L52 104z', 1], ['M30 92Q8 94 4 110Q2 126 20 130H64Q82 130 84 120L52 104z', 0], ['M6 118Q30 122 60 118L84 120Q82 130 64 132H20Q8 130 6 118z', 'cream1']]) + o(14, 107, 2.6, LEAD, 2)
-    + (awake ? '<g stroke="none"><circle cx="62" cy="84" r="9" fill="#fff"/><circle cx="60" cy="84" r="6.5" fill="' + LEAD + '"/><circle cx="57.5" cy="81" r="2.4" fill="#fff"/></g>' + l('M52 74Q62 68 74 76', 3) : l('M50 86Q61 95 73 86', 4) + l('M53 90l-3 4M61 92v5M69 90l3 4', 2.4)) + '<ellipse cx="78" cy="100" rx="7" ry="4.5" fill="#ff8fa3" opacity=".75" stroke="none"/>';
+  const head = dragonHead(awake);
   const paw = p('M96 136Q94 118 112 118T130 136z', 1) + l('M106 136v-7M116 136v-7', 2);
   return `<g stroke="${LEAD}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${tail}${body}${belly}${wing}${paw}${head}</g>`;
+};
+
+// 羽ばたいて飛ぶ竜（終わりの見せ場）。手前と奥の羽を、別々に動かす
+export const flyDragon = () => {
+  const { p, l } = kit('red'), seg = (list) => list.map(([d, t]) => p(d, t)).join('');
+  const wing = (cls, x, y, k, t) => `<g class="${cls}" style="transform-origin:${x}px ${y}px"><g transform="translate(${x} ${y}) scale(${k})">${seg([['M-16 4L24 -84L104 -132Q90 -92 106 -74z', t[0]], ['M-16 4L106 -74Q118 -70 130 -68Q102 -50 112 -18z', t[1]], ['M-16 4L112 -18Q84 -20 70 14Q40 0 18 22z', t[2]]])}${l('M24 -84L4 -6M24 -84L30 -100', 3)}</g></g>`;
+  const tail = seg([['M262 158Q316 172 342 140Q356 120 350 96L370 92Q386 140 352 172Q314 202 254 188z', 2], ['M350 98L336 68L360 50L388 74L372 98z', 3]]);
+  const body = seg([['M112 142Q142 104 196 110L190 176Q140 184 112 142z', 0], ['M196 110Q252 118 270 160L256 190Q220 198 190 176z', 1]]) + seg([['M112 142Q140 186 190 178L178 212Q124 200 112 142z', 'cream1'], ['M190 178Q224 196 256 190Q226 220 178 212z', 'cream2']]) + l('M146 172L138 194M170 180L162 208M200 184L200 212M226 191L232 206', 2);
+  const back = seg([['M146 114L154 88L174 108z', 3], ['M214 112L234 90L240 122z', 3], ['M242 126L266 116L264 146z', 3]]);
+  const legs = seg([['M134 186Q118 206 128 222Q146 230 158 214L160 192z', 1], ['M212 194Q202 222 218 234Q240 238 248 218L244 190z', 1]]) + l('M130 222v-9M140 225v-9M222 234v-9M233 234v-9', 2);
+  return `<g stroke="${LEAD}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${wing('wb', 200, 124, 0.9, [3, 2, 3])}${tail}${back}${body}${legs}<g transform="translate(6 14)">${dragonHead(true)}</g>${wing('wa', 172, 130, 1.05, [2, 1, 0])}</g>`;
 };

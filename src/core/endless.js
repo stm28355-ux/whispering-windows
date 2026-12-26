@@ -1,6 +1,10 @@
 // おわりのない窓：種から、絵と柱を作る。どの字も出る。願いは「大きな数」だけ
-import { FEET, HEADS, KINDS } from './spell.js';
+import { FEET, HEADS, KINDS, RINGS } from './spell.js';
 import { rand } from './rng.js';
+import { climb } from './solve.js';
+
+const ALL = { h: Object.keys(HEADS), f: Object.keys(FEET), r: Object.keys(RINGS) };
+const nice = (x) => { const d = 10 ** Math.floor(Math.log10(x)); return Math.max(1, Math.floor(x / d)) * d; }; // 先頭の1けただけ残す
 
 const memo = new Map();
 export function endless(seed) {
@@ -12,7 +16,8 @@ export function endless(seed) {
   const hs = mix(Object.keys(HEADS)), fs = mix(Object.keys(FEET));
   // 5段のうち、かしらだけ・あしだけが2段ずつ彫られ、1段は空いている
   const pillar = mix([[hs[0], null, null], [hs[1], null, null], [null, fs[0], null], [null, fs[1], null], [null, null, null]]);
-  const out = { id: 'free', name: 'おわりのない窓', need: 0, scene: { w, h, seats }, pillar, wishes: [{ t: 'light', n: 1000 }, { t: 'light', n: 10000 }, { t: 'light', n: 100000 }] };
+  const out = { id: 'free', name: 'おわりのない窓', need: 0, scene: { w, h, seats }, pillar, wishes: [] };
+  const top = climb(out, ALL, (r) => r.total, { tries: 4, seed: seed * 7 + 3 }).v; out.wishes = [0.45, 0.65, 0.85].map((p) => ({ t: 'light', n: nice(top ** p) }));
   if (memo.size > 50) memo.clear(); memo.set(seed, out);
   return out;
 }
