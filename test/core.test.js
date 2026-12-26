@@ -67,7 +67,7 @@ test('「前の字が当たった物」は、当たった物どうしが上下�
 });
 test('塔の灯りは、おわりのない窓を数えない。目当ての数は、その窓で届く大きさ', () => {
   let s = { ...newGame(1), over: true }; s = act(s, ['go', 'free']); s = { ...s, win: { free: { own: windowAt(s).pillar.map(() => ({})), done: [1, 1, 1], best: 1, chants: 1 } } }; assert.equal(lights(s), 0);
-  for (let k = 1; k <= 12; k++) { const n = endless(k * 977).wishes.map((w) => w.n); assert.ok(n[0] < n[1] && n[1] < n[2] && n[0] >= 20, n.join()); }
+  for (let k = 1; k <= 12; k++) { const [low, form, high] = endless(k * 977).wishes; assert.ok(low.n < high.n && low.n >= 20, `${low.n},${high.n}`); assert.ok(form.t !== 'light', '願いの1つは、大きな数でない'); }
 });
 test('こわれた保存は、読みこまない', () => {
   const s = newGame(1); assert.ok(isSave(s)); assert.ok(isSave(JSON.parse(JSON.stringify(play(s, ['chant'])))));

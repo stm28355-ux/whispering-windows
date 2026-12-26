@@ -32,11 +32,15 @@ export function wishIcon(q) {
     one: () => `${small('star', 'gold', 23, 14, 0.54)}<path d="M30 78h40" stroke="#2a2038" stroke-width="7" stroke-linecap="round"/>`,
     color: () => `<path d="M50 14Q24 44 24 60a26 24 0 0 0 52 0Q76 44 50 14z" fill="${drop?.[0]}" stroke="#2a2038" stroke-width="5"/><path d="M34 60a16 15 0 0 0 14 15" fill="none" stroke="${drop?.[1]}" stroke-width="6" stroke-linecap="round"/>`,
     full: () => `<rect x="24" y="24" width="52" height="52" fill="#ffd257" stroke="#2a2038" stroke-width="5"/><path d="M50 24v52M24 50h52" stroke="#2a2038" stroke-width="5"/>`,
+    low: () => `${small('bell', 'gold', 30, 10, 0.4)}<path d="M22 58h56v18H22z" fill="none" stroke="#2a2038" stroke-width="5" stroke-dasharray="9 7"/>`,
+    none: () => `${small('house', 'blue', 20, 18, 0.6)}<path d="M24 76L76 24" stroke="#de3a52" stroke-width="9" stroke-linecap="round"/>`,
+    tally: () => `${small('star', q.c, 6, 12, 0.42)}${small('star', q.c, 50, 12, 0.42)}${small('star', q.c, 28, 46, 0.42)}`,
     even: () => `<g fill="#ffb870" stroke="#2a2038" stroke-width="4">${[24, 43, 62].map((x) => `<rect x="${x}" y="34" width="14" height="34"/>`).join('')}</g><path d="M20 26h60" stroke="#2a2038" stroke-width="6" stroke-linecap="round"/>`,
     last: () => small('bell', 'gold', 24, 20, 0.54) + '<path d="M16 50h8M76 50h8" stroke="#2a2038" stroke-width="0"/>',
     same: () => small(q.k, 'blue', 6, 26, 0.42) + small(q.k, 'gold', 50, 26, 0.42),
     sky: () => `<path d="M16 34h68" stroke="#2a2038" stroke-width="0"/>${small('cat', 'red', 10, 14, 0.4)}${small('owl', 'gold', 50, 14, 0.4)}<path d="M20 64h60M28 78h44" stroke="#8c86b4" stroke-width="6" stroke-linecap="round"/>`,
   }[q.t]?.() ?? '');
 }
+export const wishName = (q) => { const [a, b] = wishLines(q); return typeof b === 'number' ? `${a} ${man(b)}以上` : `${a}${b}`; };
 export const wishText = (q) => { const [a, b] = wishLines(q); return `<b>${a}</b><strong class="${typeof b === 'number' ? 'num' : ''}">${typeof b === 'number' ? `${man(b)}<i>以上</i>` : b}</strong>`; };
 export { pic };

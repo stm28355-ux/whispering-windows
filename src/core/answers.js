@@ -11,18 +11,18 @@ export const ANSWERS = {
     [["white","white","not"],["red","white",null],["white","crowd",null]],
   ],
   harbor: [
-    [["sky","double",null],["sky","sink",null],["sea","rise",null],["blue",null,null]],
-    [["plant","sheep",null],["sky","sink",null],["sea","rise",null],["blue","rise",null]],
+    [["blue","double",null],["sky","sink",null],["sea","rise",null],["blue",null,null]],
+    [["sky","sink",null],["sky","sink",null],["sea","rise",null],["blue","sheep",null]],
     [["twin","split",null],["sky","sink",null],["sea","rise",null],["blue",null,null]],
   ],
   night: [
-    [["gap","lonely",null],["twin","lonely",null],["gap","split",null],[null,null,"again"]],
-    [[null,"lonely",null],["twin",null,null],["gap","split",null],["twin","split","again"]],
     [["gap","lonely","again"],["twin","lonely",null],["gap","split",null],[null,null,"again"]],
+    [["gap","sheep",null],["twin","lonely",null],["gap","split",null],[null,null,"again"]],
+    [["gap","lonely","again"],["twin","lonely",null],["gap","split",null],["animal","double","again"]],
   ],
   market: [
-    [["made","motley",null],["even","level",null],["made","double",null],["most","motley",null]],
-    [["made","motley",null],["even","level",null],["made","double",null],["most","motley",null]],
+    [[null,"motley",null],["even","level",null],["made","sheep",null],["most",null,null]],
+    [["sky","motley",null],["even","level",null],["made","level",null],["most","motley",null]],
     [["least","motley","again"],["even","level",null],["made","level","not"],["most",null,null]],
   ],
   forest: [
@@ -32,8 +32,8 @@ export const ANSWERS = {
   ],
   clock: [
     [["same","gold",null],["rest","gather",null],["edge","gold",null],["same",null,null],["least","gather",null]],
-    [["same","gold",null],["rest","gather",null],["edge","gold",null],["same",null,null],["least","gather",null]],
-    [["rest","gold",null],["rest","gather",null],["edge","gold",null],["same","lonely",null],["least","gather",null]],
+    [["edge","double",null],["rest","gold",null],["edge","gold",null],["same",null,null],["least","gather",null]],
+    [["rest","gold",null],["rest","gather",null],["edge","gold",null],["same","lonely","again"],["least","gather",null]],
   ],
   top: [
     [[null,null,null],["gold","split",null],[null,null,"near"],[null,"crowd",null],[null,null,"echo"],["animal","crowd","echo"]],

@@ -1,10 +1,12 @@
 // 字を読む所：証拠（唱えた時に見えたこと）と、まだ残っている読み方。読めたかの確かめの絵も、ここで選ぶ。
 // 部品の印は 'h:animal'（かしら）・'f:double'（あし）・'r:again'（かこみ）。
 import { FEET, HEADS, KINDS, RINGS, START, chant, hitsOf, read, ringed, total } from './spell.js';
+import { WINDOWS } from './windows.js';
 import { rand } from './rng.js';
 
 const all = (s) => s.seats.flatMap((o, i) => (o ? [i] : []));
 const row = (s, i) => Math.floor(i / s.w), col = (s, i) => i % s.w;
+const near4 = (s, i) => [...(col(s, i) ? [i - 1] : []), ...(col(s, i) < s.w - 1 ? [i + 1] : []), i - s.w, i + s.w].filter((j) => j >= 0 && j < s.seats.length);
 const times = (m) => (s, h) => ({ ...s, seats: s.seats.map((o, i) => (h.includes(i) ? { ...o, n: m(o.n, s, h) } : o)) });
 
 // 人が思いつきそうな、ほかの読み方（ゲームには出ない）。確かめの絵は、これとも見分けられる物を選ぶ
@@ -15,6 +17,11 @@ const GUESS_H = {
   // 1つの物だけ（星だけに当たったら「星」とも読める）と、よく似た仲間
   ...Object.fromEntries(Object.keys(KINDS).map((k) => [`only_${k}`, (s, i) => s.seats[i].k === k])),
   shine: (s, i) => ['star', 'moon', 'lamp'].includes(s.seats[i].k), bird: (s, i) => ['owl', 'swan'].includes(s.seats[i].k), flower: (s, i) => ['tulip', 'sunflower'].includes(s.seats[i].k), heaven: (s, i) => ['star', 'moon', 'cloud'].includes(s.seats[i].k), ear: (s, i) => ['cat', 'fox', 'rabbit', 'owl'].includes(s.seats[i].k), metal: (s, i) => ['key', 'bell', 'crown'].includes(s.seats[i].k),
+  // 「〜でない物」と、たてのとなりも入れる読み方
+  ...Object.fromEntries(['animal', 'legs', 'wing', 'plant', 'made', 'white', 'red', 'blue', 'gold', 'sky', 'sea'].map((k) => [`not_${k}`, (s, i) => !HEADS[k].test(s, i)])),
+  ...Object.fromEntries(Object.keys(KINDS).map((k) => [`other_${k}`, (s, i) => s.seats[i].k !== k])),
+  pair4: (s, i) => near4(s, i).some((j) => s.seats[j]?.c === s.seats[i].c), gap4: (s, i) => near4(s, i).some((j) => s.seats[j] === null), kin4: (s, i) => near4(s, i).some((j) => s.seats[j]?.k === s.seats[i].k),
+  mate: (s, i) => all(s).some((j) => j !== i && s.seats[j].c === s.seats[i].c),
   alone: (s, i) => !all(s).some((j) => j !== i && s.seats[j].c === s.seats[i].c), any: () => true,
 };
 const GUESS_F = { triple: { act: times((n) => n * 3) }, plus1: { act: times((n) => n + 1) }, plus2: { act: times((n) => n + 2) }, plusHits: { act: times((n, s, h) => n + h.length) }, quad: { act: times((n) => n * 4) }, square: { act: times((n) => n * n) } };
@@ -35,9 +42,13 @@ const fits = {
 const clean = (s) => ({ w: s.w, h: s.h, seats: s.seats });
 // かこみの効き方は、当たりと、続けて何回・いつ読むかで見る
 const ringResult = (k, e) => { const hits = hitsOf(e.scene, { ...e.g, r: k }, e.prev); return `${hits.join()}|${k === 'again' ? 2 : 1}|${k === 'echo' ? 1 : 0}`; };
+// まだ出ていない考え方（前の字・となり・仲間）は、その考え方の字が出る窓までは数えない。思いつけない読み方が残ると、もやっとするだけ
+const FIRST = Object.fromEntries(Object.keys(HEADS).map((k) => [k, WINDOWS.findIndex((w) => w.pillar.some((p) => p[0] === k))]));
+const IDEA = { same: 'same', rest: 'rest', pair: 'pair', twin: 'twin', gap: 'gap', pair4: 'pair', gap4: 'gap', kin4: 'twin', mate: 'twin', alone: 'twin' };
+const early = (k, id) => IDEA[k] && FIRST[IDEA[k]] > FIRST[id];
 export const LIST = { h: Object.keys(READ_H), f: Object.keys(READ_F), r: Object.keys(RINGS) };
 // 証拠と食い違わない読み方。もう読めた字の意味は除く（同じ意味の字は、2つない）
-export const readings = (key, ev, known = []) => { const [t, id] = key.split(':'); return LIST[t].filter((k) => k === id || (!known.includes(`${t}:${k}`) && ev.every((e) => fits[t](k, e)))); };
+export const readings = (key, ev, known = []) => { const [t, id] = key.split(':'); return LIST[t].filter((k) => k === id || (!known.includes(`${t}:${k}`) && !(t === 'h' && early(k, id)) && ev.every((e) => fits[t](k, e)))); };
 
 // 唱えた結果から、読めていない部品ごとの証拠を取り出す
 export function gather(line, res, unread) {

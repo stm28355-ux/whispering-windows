@@ -2,6 +2,7 @@
 import { FEET, HEADS } from './spell.js';
 import * as G from './game.js';
 import { WINDOWS, WISHES, granted } from './windows.js';
+import { KINDS } from './spell.js';
 import { rand } from './rng.js';
 
 // 願いにどれだけ近いか（絵を見て、人が感じるくらいの物差し）
@@ -13,6 +14,8 @@ export function closeness(q, sc) {
   if (q.t === 'same') return few + o.filter((x) => x.k === q.k).length - o.length;
   if (q.t === 'full') return -sc.seats.filter((x) => x === null).length;
   if (q.t === 'last') return -o.length;
+  if (q.t === 'low') return few - sc.seats.slice(-sc.w).filter(Boolean).length;
+  if (q.t === 'none') return few - o.filter((x) => KINDS[x.k].made).length;
   if (q.t === 'even') return few - new Set(o.map((x) => x.n)).size;
   if (q.t === 'sky') return sc.seats.slice(0, sc.w).filter((x) => x && WISHES.sky.ok({ w: 1, seats: [x] })).length;
   return 0;
@@ -112,7 +115,7 @@ const seen = (s, i, h) => { const t = G.act(s, ['put', i, 'h', h]); const f = G.
 // 「ふやす字は後ろ、染める・動かす・変える字は前」と覚えて置く人
 const wants = (q, i, last, how) => {
   const end = i === last;
-  if (q.t === 'color') return [q.c]; if (q.t === 'same') return [q.k]; if (q.t === 'full') return ['split']; if (q.t === 'last') return ['gather']; if (q.t === 'even') return ['level']; if (q.t === 'sky') return ['rise'];
+  if (q.t === 'color') return [q.c]; if (q.t === 'same') return [q.k]; if (q.t === 'full') return ['split']; if (q.t === 'last') return ['gather']; if (q.t === 'even') return ['level']; if (q.t === 'sky') return ['rise']; if (q.t === 'low') return ['rise', 'gather']; if (q.t === 'none') return ['sheep', 'moth']; if (q.t === 'tally') return end ? ['split'] : [q.c];
   if (how === 'see') return ['crowd', 'double', 'motley', 'lonely', 'level'];
   if (q.t === 'kind' && !end && FEET[q.k]) return [q.k, 'crowd'];
   return end ? ['crowd', 'lonely', 'motley'] : ['split', 'level', 'crowd', 'white', 'red', 'gold', 'double'];

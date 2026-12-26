@@ -1,6 +1,7 @@
 // 願いのかなえ方を探す（案内のこうもりのヒントと、答えの表を作る道具が使う）。画面には、1か所ずつだけ見せる。
 import { chant } from './spell.js';
 import { WISHES, granted } from './windows.js';
+import { KINDS } from './spell.js';
 import { rand } from './rng.js';
 import { gather, keep, readings } from './read.js';
 
@@ -11,7 +12,7 @@ export const wishScore = (w) => (r) => {
   if (granted(w, r.scene)) return 1e12;
   const W = WISHES[w.t]; if (W.goal) return W.now(r.scene, w);
   const o = r.scene.seats.filter(Boolean), few = o.length ? 0 : 50;
-  return 1000 + ({ color: () => -few - o.filter((x) => x.c !== w.c).length, same: () => -few - o.filter((x) => x.k !== w.k).length, full: () => -r.scene.seats.filter((x) => x === null).length, even: () => -few - new Set(o.map((x) => x.n)).size - (Math.min(...o.map((x) => x.n)) < w.n ? 1 : 0), last: () => -o.length, sky: () => r.scene.seats.slice(0, r.scene.w).filter((x) => x && WISHES.sky.ok({ w: 1, seats: [x] })).length })[w.t]();
+  return 1000 + ({ color: () => -few - o.filter((x) => x.c !== w.c).length, same: () => -few - o.filter((x) => x.k !== w.k).length, full: () => -r.scene.seats.filter((x) => x === null).length, even: () => -few - new Set(o.map((x) => x.n)).size - (Math.min(...o.map((x) => x.n)) < w.n ? 1 : 0), last: () => -o.length, low: () => -few - r.scene.seats.slice(-r.scene.w).filter(Boolean).length, none: () => -few - o.filter((x) => KINDS[x.k].made).length, sky: () => r.scene.seats.slice(0, r.scene.w).filter((x) => x && WISHES.sky.ok({ w: 1, seats: [x] })).length })[w.t]();
 };
 // 登り方：でたらめに組んで、1か所ずつ良くする。have＝{ h:[…], f:[…], r:[…] }
 export function climb(w, have, score, { tries = 40, stop = Infinity, seed = 7, start = null } = {}) {

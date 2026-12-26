@@ -212,3 +212,14 @@ body.small .ring .t { display: none; } body.small .bead { font-size: 10px; paddi
 body.calm *, body.calm *::before { animation: none !important; }
 body[data-screen=tower] #bat { top: 0; left: calc(1034 * var(--u)); width: calc(318 * var(--u)); height: calc(176 * var(--u)); flex-direction: column; } body[data-screen=tower] #bat .b { margin: 0 0 calc(-6 * var(--u)) calc(40 * var(--u)); } body[data-screen=tower] #bat .b { width: calc(88 * var(--u)); height: calc(90 * var(--u)); } body[data-screen=tower] #bat .say { flex: none; width: 100%; height: calc(78 * var(--u)); margin: 0; padding-left: calc(14 * var(--u)); }
 body.small .wish b { font-size: 10px; line-height: 1; } body.small .wish strong.num { font-size: 12.5px; padding-bottom: 0; } body.small .wish small { font-size: 10px; line-height: 1; }
+
+.stone { cursor: default; } .stone .tile { border-color: #a596b8; box-shadow: inset 0 calc(4 * var(--u)) calc(7 * var(--u)) #4a3d6690, inset 0 calc(-2 * var(--u)) 0 #ffffff70, 0 calc(1.5 * var(--u)) 0 #fff; filter: saturate(.72); transform: scale(.9); } .stone .tile .gy { opacity: .82; }
+.slab .own:not(.stone) .tile { box-shadow: inset 0 0 0 max(1px, calc(1.6 * var(--u))) #ffffff80, 0 calc(4 * var(--u)) calc(5 * var(--u)) #2a203866; }
+.own.want .g { outline: max(1.8px, calc(3.6 * var(--u))) solid #e88a1c; outline-offset: 0; animation: glow .8s infinite alternate; }
+#page .head p.keen { font-size: max(15px, calc(25 * var(--u))); font-weight: 700; color: #c2470e; line-height: 1.15; } #page .head p.keen i { display: block; font-style: normal; font-size: max(11px, calc(15 * var(--u))); color: var(--lead); }
+#ask .verse { position: absolute; left: calc(-18 * var(--u)); top: calc(88 * var(--u)); width: calc(280 * var(--u)); display: grid; gap: calc(6 * var(--u)); } #ask .verse > div { display: grid; grid-template-columns: calc(18 * var(--u)) calc(84 * var(--u)) calc(18 * var(--u)) calc(84 * var(--u)) calc(56 * var(--u)); align-items: center; justify-items: center; background: #f3eef8; border: max(1.2px, calc(2 * var(--u))) solid #c3b7cf; border-radius: calc(10 * var(--u)); padding: calc(3 * var(--u)) calc(4 * var(--u)); } #ask .verse em { font-style: normal; font-size: max(10px, calc(15 * var(--u))); }
+#ask .bit { display: grid; justify-items: center; } #ask .bit .g { width: calc(43 * var(--u)); height: calc(43 * var(--u)); } #ask .bit .t { font-size: max(10px, calc(13 * var(--u))); font-weight: 700; white-space: nowrap; letter-spacing: -.05em; line-height: 1.25; } #ask .bit.un .g { border: max(1.4px, calc(2.4 * var(--u))) dashed #d98a1e; border-radius: 50%; background: #fff3c4; padding: calc(7 * var(--u)); }
+#ask .from.side { left: calc(444 * var(--u)); width: calc(312 * var(--u)); }
+body.small #bat .hint { height: 23px; } body.small #ask .bit .t { font-size: 10px; letter-spacing: -.12em; }
+.cell .t { position: relative; z-index: 1; }
+.cell.ring .t { position: absolute; }

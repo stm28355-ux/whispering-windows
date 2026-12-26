@@ -75,6 +75,19 @@ try {
   await open('?test=snow'); ok('今はかなわない願いに「あとで」の印', (await p.evaluate('document.querySelectorAll(".wish small em").length')) === 1);
   await open('?test=start'); await click('[data-act=settings]'); await p.evaluate('document.querySelector("[data-io]").value = JSON.stringify({ game: "whispering-windows", v: 2 })'); await click('[data-act=import]'); ok('こわれた文字列は読みこまない', (await has('.dlg')) && (await st('__ww.s.at')) === 'meadow');
 
+  // ---- 確かめ2回目で見つかった事：彫られた字・ヒントの段・かこみの問い・見せ場の間の窓・途中で塔へ ----
+  const say = () => p.evaluate('document.querySelector("#bat .say").textContent');
+  await open('?test=full'); await click('.cell.stone'); ok('彫られた字を押すと、動かせないと言う', /動かせない/.test(await say()));
+  await carry('.cell.stone', [300, 300]); ok('彫られた字を引っぱっても、動かせないと言う', /動かせない/.test(await say()) && !(await has('.ghost')));
+  await click('[data-act="pane:f:white"]'); ok('穴が全部うまっていると、入れかえる字が光る', (await has('.cell.own.want')) && /入れかえる/.test(await say()));
+  let went = 0, told = 0; for (const sc of ['play', 'free', 'full', 'top', 'harbor']) { await open('?test=' + sc); await p.evaluate("document.querySelector('[data-act=sing]').click()"); await idle(); const at0 = await st('__ww.s.at'); for (let k = 0; k < 4; k++) { await click('[data-act=hint]'); const h = await st('__ww.ui.hint'); if (!h?.id || !(await has(`[data-act="pane:${h.t}:${h.id}"]`))) break; told++; await click(`[data-act="pane:${h.t}:${h.id}"]`); if ((await st(`__ww.s.win['${at0}'].own[${h.i}]['${h.t}']`)) === h.id) went++; } }
+  ok(`ヒントで光る字を押すと、言われた段にはまる（${went}/${told}）`, told > 3 && went === told);
+  await open('?test=ring'); await click('[data-act=hint]'); ok('かこみの問いは、ヒントを押しても呪文の札が見える', (await p.evaluate('document.querySelectorAll("#ask .verse .tile").length')) === 4);
+  await open('?test=almost'); await click('[data-act=sing]'); await sleep(200); await click('[data-act=tower]'); await sleep(900); ok('途中で塔へ出ても、灯った事を言う', /灯った|灯りがついた/.test(await say()));
+  await open('?test=dawn'); await click('[data-act=sing]'); await sleep(200); await click('[data-act=tower]'); for (let i = 0; i < 60 && (await st('__ww.ui.ending')) !== 1; i++) await sleep(50);
+  await p.evaluate("document.querySelector('[data-act^=\"win:\"]').click()"); ok('竜の見せ場の間は、窓に入らない', (await st('__ww.ui.screen')) === 'tower'); for (let i = 0; i < 120 && (await st('__ww.ui.ending')) !== 2; i++) await sleep(100); ok('窓を押しても、終わりの札が出る', await has('[data-act=endok]'));
+  await open('?test=free'); await click('[data-act=hint]'); ok('おわりのない窓でも、唱える前からヒントが出る', /なら、|唱えれば/.test(await say()));
+
   // ---- ヒントだけを頼りに、始めから終わりまで ----
   await open('?test=start'); let step = 0, stuck = 0, last = '', hints = 0; const T0 = Date.now(), log = [];
   while (!(await st('__ww.s.over')) && step++ < 900 && Date.now() - T0 < 100000) {
